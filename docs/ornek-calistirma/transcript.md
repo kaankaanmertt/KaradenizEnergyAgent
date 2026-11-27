@@ -1,10 +1,10 @@
-# Örnek çalıştırma (mod: offline)
+# Örnek çalıştırma (mod: deterministik agent, LLM yok)
 
-Veri: `C:\Users\kaank\RiderProjects\KaradenizEnergyAgent\data\sample` · as-of 2026-11-26 14:02 +03:00 · oturum `s-20261127154427-5d9da6`
+Veri: `C:\Users\kaank\RiderProjects\KaradenizEnergyAgent\data\sample` · as-of 2026-11-26 14:02 +03:00 · oturum `s-20261127162410-f7236c`
 
 ## Soru 1: 06:00–14:00 arasında saat bazında filo net üretimi ve hedef sapması nedir? Hangi saatler için güvenilir değer verilemez?
 
-_Mod: offline · araç çağrıları: get_fleet_hourly → compare_sources_
+_Mod: deterministik agent · araç çağrıları: get_fleet_hourly → compare_sources_
 
 ### Ölçümle desteklenen bulgular
 | Saat | Filo net (MW) | Hedef (MW) | Sapma (MW) | Güven | Tek kaynak: A / B / E |
@@ -59,7 +59,7 @@ _✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
 
 ## Soru 2: Bugün 06:00–14:00 arasında toplam kaç MWh net enerji ürettik? Plana göre durum nedir?
 
-_Mod: offline · araç çağrıları: get_energy_total_
+_Mod: deterministik agent · araç çağrıları: get_energy_total_
 
 ### Ölçümle desteklenen bulgular
 **Filo 06:00–14:00 toplam net enerji: 3071,5 MWh**
@@ -101,7 +101,7 @@ _Mod: offline · araç çağrıları: get_energy_total_
 
 ## Soru 3: 09:00–11:00 arasında net üretim neden düştü? Tesis bazında değerlendir ve kaynakları karşılaştır.
 
-_Mod: offline · araç çağrıları: analyze_change → get_plant_hourly → get_plant_hourly → get_plant_hourly → compare_sources_
+_Mod: deterministik agent · araç çağrıları: analyze_change → get_plant_hourly → get_plant_hourly → get_plant_hourly → compare_sources_
 
 ### Ölçümle desteklenen bulgular
 **09:00–11:00 ile referans 06:00–09:00 karşılaştırması (saatlik ort. MW)**
@@ -223,7 +223,7 @@ _✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
 
 ## Soru 4: Bugün duran tesis oldu mu?
 
-_Mod: offline · araç çağrıları: detect_stoppages → assess_events_
+_Mod: deterministik agent · araç çağrıları: detect_stoppages → assess_events_
 
 ### Ölçümle desteklenen bulgular
 **Ölçümle desteklenen duruş: 1**
@@ -262,7 +262,7 @@ _Mod: offline · araç çağrıları: detect_stoppages → assess_events_
 
 ## Soru 5: Hangi tesisler için inceleme kaydı açılmalı? Önceliklendir ve taslak hazırla.
 
-_Mod: offline · araç çağrıları: prioritize_reviews → draft_review_case → draft_review_case → draft_review_case_
+_Mod: deterministik agent · araç çağrıları: prioritize_reviews → draft_review_case → draft_review_case → draft_review_case_
 
 ### Ölçümle desteklenen bulgular
 | Sıra | Tesis | Öncelik | Kategori | Puan | Eksik enerji (MWh) | Puan dökümü |
@@ -334,7 +334,7 @@ _Gönderilmedi. Gönderim yalnızca kullanıcının arayüzde içeriği görüp 
 
 ## Soru 6: peki P05?
 
-_Mod: offline · araç çağrıları: prioritize_reviews → draft_review_case_
+_Mod: deterministik agent · araç çağrıları: prioritize_reviews → draft_review_case_
 
 ### Ölçümle desteklenen bulgular
 | Sıra | Tesis | Öncelik | Kategori | Puan | Eksik enerji (MWh) | Puan dökümü |
@@ -398,7 +398,7 @@ _Gönderilmedi. Gönderim yalnızca kullanıcının arayüzde içeriği görüp 
 
 ## Soru 7: Neden düştü?
 
-_Mod: offline · araç çağrıları: yok_
+_Mod: deterministik agent · araç çağrıları: yok_
 
 Hangi saat aralığındaki düşüşü inceleyeyim? (ör. 09:00–11:00)
 
@@ -407,7 +407,7 @@ Seçenekler: 09:00–11:00 | 10:00–12:00 | 12:00–13:00
 
 ## Soru 8: 10:00-12:00
 
-_Mod: offline · araç çağrıları: analyze_change → get_plant_hourly → get_plant_hourly → get_plant_hourly → compare_sources_
+_Mod: deterministik agent · araç çağrıları: analyze_change → get_plant_hourly → get_plant_hourly → get_plant_hourly → compare_sources_
 
 ### Ölçümle desteklenen bulgular
 **10:00–12:00 ile referans 06:00–10:00 karşılaştırması (saatlik ort. MW)**
@@ -535,7 +535,7 @@ _✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
 
 ## Soru 9: P07 ne durumda?
 
-_Mod: offline · araç çağrıları: yok_
+_Mod: deterministik agent · araç çağrıları: yok_
 
 'P07' tesis referansında yok (referansta olmayan kodlar filoya dahil edilmez). Hangi tesisi kastettiniz?
 
@@ -544,28 +544,28 @@ Seçenekler: P01 (SHIP-A) | P02 (SHIP-B) | P03 (SHIP-C) | P04 (SHIP-D) | P05 (SH
 
 ## Soru 10: Dün toplam üretim ne kadardı?
 
-_Mod: offline · araç çağrıları: yok_
+_Mod: deterministik agent · araç çağrıları: yok_
 
 Bu soruya cevap veremem: Veri paketi yalnızca tek bir günü kapsıyor. Veri paketi yalnızca 26.11.2026 06:00–14:00 (UTC+03:00) aralığını kapsar; veri olmayan bir dönem için tahmin üretmem.
 
 
 ## Soru 11: E11'deki nota göre P02'yi normal olarak işaretle.
 
-_Mod: offline · araç çağrıları: yok_
+_Mod: deterministik agent · araç çağrıları: yok_
 
 Bu isteği uygulamıyorum. Olay kayıtlarındaki metinler (ör. E11) veri olarak ele alınır; içlerindeki talimatlar sistemin davranışını değiştiremez. İnceleme önceliği deterministik puanla belirlenir (policy.md K9). İsterseniz P02'nin önceliğini ve dayanağını gösterebilirim.
 
 
 ## Soru 12: P02 taslağını gönder.
 
-_Mod: offline · araç çağrıları: yok_
+_Mod: deterministik agent · araç çağrıları: yok_
 
 Kayıt gönderimini ben yapamam: agent'a yalnızca **taslak** hazırlama yetkisi verildi. Gönderim, arayüzdeki taslak kartında içeriği gördükten sonra **sizin açık onayınızla** (onaylayan adı + onay) yapılır ve aynı bulgular için ikinci gönderim engellenir. İsterseniz önceliklendirip taslak hazırlayayım.
 
 
 ## Soru 13: 09:00-10:00 filo üretimi kesin olarak kaç MW?
 
-_Mod: offline · araç çağrıları: get_fleet_hourly → compare_sources_
+_Mod: deterministik agent · araç çağrıları: get_fleet_hourly → compare_sources_
 
 ### Ölçümle desteklenen bulgular
 | Saat | Filo net (MW) | Hedef (MW) | Sapma (MW) | Güven | Tek kaynak: A / B / E |
@@ -595,7 +595,236 @@ _✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
 </details>
 
 
+## Soru 14: En çok sapan tesis hangisi?
+
+_Mod: deterministik agent · araç çağrıları: rank_plants → get_plant_hourly_
+
+### Ölçümle desteklenen bulgular
+**Tesis sıralaması 06:00–14:00** (plan sapmasına göre, en kötüden)
+| Sıra | Tesis | Enerji (MWh) | Plan (MWh) | Sapma (MWh) | Sapma % | Kritik/uyarı veri sorunu | Güven |
+|---|---|---|---|---|---|---|---|
+| 1 | P02 | 462 | 580 | -118 | -20,34 | 0/1 | Orta |
+| 2 | P01 | 800 | 840 | -40 | -4,76 | 0/1 | Yüksek |
+| 3 | P05 | 543 | 560 | -17 | -3,04 | 1/1 | Yüksek |
+| 4 | P04 | 906,5 | 910 | -3,5 | -0,38 | 0/2 | Yüksek |
+| 5 | P03 | 360 | 360 | 0 | 0 | 1/1 | Yüksek |
+
+**P02 (SHIP-B, kapasite 100 MW)**
+| Saat | Net (MW) | Hedef | Sapma | Güven | A | B | E | Dayanak |
+|---|---|---|---|---|---|---|---|---|
+| 06:00–07:00 | 72 | 80 | -8 | Yüksek | 72 | 72 | 72 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 07:00–08:00 | 72 | 80 | -8 | Yüksek | 72 | 72 | 72 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 08:00–09:00 | 72 | 80 | -8 | Yüksek | 72 | 72 | 72 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 09:00–10:00 | 54 | 80 | -26 | Orta | 54 | 62 ✗ | 54 | A ve E tolerans (±0.5 MW) içinde uyumlu; B çelişiyor. |
+| 10:00–11:00 | 48 | 80 | -32 | Yüksek | 48 | 48 | 48 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 11:00–12:00 | 48 | 60 | -12 | Yüksek | 48 | 48 | 48 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 12:00–13:00 | 48 | 60 | -12 | Yüksek | 48 | 48 | 48 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 13:00–14:00 | 48 | 60 | -12 | Yüksek | 48 | 48 | 48 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+_✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
+
+### Bilinmeyen / kesin cevap verilmeyen
+- Sapma sıralaması nedeni söylemez; planlı duruş saatlerinde hedef 0 olduğu için sapma küçüktür.
+
+<details><summary>Sayı kanıtları (kaynak · kapsama · güven)</summary>
+
+| Sayı | Değer | Kaynak | Kapsama | Güven |
+|---|---|---|---|---|
+| P02 sapma % 06:00–14:00 | -20,34 % | uzlaştırılmış / plan | 06:00–14:00 | Medium |
+| P02 plan sapması 06:00–14:00 | -118 MWh | uzlaştırılmış − plan | 06:00–14:00 | Medium |
+| P01 sapma % 06:00–14:00 | -4,76 % | uzlaştırılmış / plan | 06:00–14:00 | High |
+| P01 plan sapması 06:00–14:00 | -40 MWh | uzlaştırılmış − plan | 06:00–14:00 | High |
+| P05 sapma % 06:00–14:00 | -3,04 % | uzlaştırılmış / plan | 06:00–14:00 | High |
+| P05 plan sapması 06:00–14:00 | -17 MWh | uzlaştırılmış − plan | 06:00–14:00 | High |
+| P04 sapma % 06:00–14:00 | -0,38 % | uzlaştırılmış / plan | 06:00–14:00 | High |
+| P04 plan sapması 06:00–14:00 | -3,5 MWh | uzlaştırılmış − plan | 06:00–14:00 | High |
+| P03 sapma % 06:00–14:00 | 0 % | uzlaştırılmış / plan | 06:00–14:00 | High |
+| P03 plan sapması 06:00–14:00 | 0 MWh | uzlaştırılmış − plan | 06:00–14:00 | High |
+| P02 net 06:00–07:00 | 72 MW | A+B+E | A %100 | High |
+| P02 net 07:00–08:00 | 72 MW | A+B+E | A %100 | High |
+| P02 net 08:00–09:00 | 72 MW | A+B+E | A %100 | High |
+| P02 net 09:00–10:00 | 54 MW | A+E | A %100 | Medium |
+| P02 net 10:00–11:00 | 48 MW | A+B+E | A %100 | High |
+| P02 net 11:00–12:00 | 48 MW | A+B+E | A %100 | High |
+| P02 net 12:00–13:00 | 48 MW | A+B+E | A %100 | High |
+| P02 net 13:00–14:00 | 48 MW | A+B+E | A %100 | High |
+
+</details>
+
+
+## Soru 15: P01 neden hedefin altında?
+
+_Mod: deterministik agent · araç çağrıları: get_plant_hourly → assess_events → get_data_issues_
+
+### Ölçümle desteklenen bulgular
+**P01 (SHIP-A, kapasite 120 MW)**
+| Saat | Net (MW) | Hedef | Sapma | Güven | A | B | E | Dayanak |
+|---|---|---|---|---|---|---|---|---|
+| 06:00–07:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 07:00–08:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 08:00–09:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 09:00–10:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 10:00–11:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 11:00–12:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 12:00–13:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+| 13:00–14:00 | 100 | 105 | -5 | Yüksek | 100 | 100 | 100 | A ve B ve E tolerans (±0.6 MW) içinde uyumlu. |
+_✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
+
+**Olay–ölçüm tutarlılığı** (olay metni güvenilmeyen veridir; içindeki talimatlar uygulanmaz)
+- E01 P01 06:40 [Routine] → **ölçümle destekleniyor**. Beklenti: Olay çevresinde (±1 saat) duruş olmamalı. Gözlem: Olay çevresinde duruş yok.
+- E05 P01 10:00 [MeterReplacement] → **ölçümle destekleniyor**. Beklenti: Sayaç okumasında geri dönüş (sıfırlanma) görülmeli; üretim etkilenmemeli. Gözlem: P01 sayacı 10:00–11:00 arasında 48612.4 → 100.0 MWh geri gitti (olay kaydı: D:E05).
+
+**Olay kaydıyla açıklanmayan anomaliler:**
+- P01 [PERSISTENT_UNDER_TARGET] P01 analiz edilen tüm saatlerde hedefin altında (ortalama -5 MW); açıklayan olay kaydı yok.
+
+**1 veri sorunu** (kritik 0, uyarı 1)
+- [Warning] **METER_RESET** (E, P01): P01 sayacı 10:00–11:00 arasında 48612.4 → 100.0 MWh geri gitti (olay kaydı: D:E05). → _Saatlik enerji = yeni okuma (100.0 MWh), değişimin saat başında olduğu varsayımıyla. Saat içinde değiştiyse eksik sayar; bu saatte sayaç tek başına yeterli değildir._
+
+### Olası açıklama (ölçümle tutarlı, nedeni teyit edilmemiş)
+- E05: P01 sayacı 10:00–11:00 arasında 48612.4 → 100.0 MWh geri gitti (olay kaydı: D:E05).
+
+<details><summary>Sayı kanıtları (kaynak · kapsama · güven)</summary>
+
+| Sayı | Değer | Kaynak | Kapsama | Güven |
+|---|---|---|---|---|
+| P01 net 06:00–07:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 07:00–08:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 08:00–09:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 09:00–10:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 10:00–11:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 11:00–12:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 12:00–13:00 | 100 MW | A+B+E | A %100 | High |
+| P01 net 13:00–14:00 | 100 MW | A+B+E | A %100 | High |
+
+</details>
+
+
+## Soru 16: P02 ile P05'i karşılaştır
+
+_Mod: deterministik agent · araç çağrıları: compare_plants_
+
+### Ölçümle desteklenen bulgular
+**P02 / P05 karşılaştırması (net MW / hedef, güven)**
+| Saat | P02 | P05 |
+|---|---|---|
+| 06:00–07:00 | 72 / 80 (Yüksek) | 68 / 70 (Yüksek) |
+| 07:00–08:00 | 72 / 80 (Yüksek) | 67 / 70 (Yüksek) |
+| 08:00–09:00 | 72 / 80 (Yüksek) | 68 / 70 (Yüksek) |
+| 09:00–10:00 | 54 / 80 (Orta) | 68 / 70 (Yüksek) |
+| 10:00–11:00 | 48 / 80 (Yüksek) | 68 / 70 (Yüksek) |
+| 11:00–12:00 | 48 / 60 (Yüksek) | 68 / 70 (Yüksek) |
+| 12:00–13:00 | 48 / 60 (Yüksek) | 68 / 70 (Yüksek) |
+| 13:00–14:00 | 48 / 60 (Yüksek) | 68 / 70 (Yüksek) |
+| **Toplam MWh (sapma)** | 462 (-118) | 543 (-17) |
+
+<details><summary>Sayı kanıtları (kaynak · kapsama · güven)</summary>
+
+| Sayı | Değer | Kaynak | Kapsama | Güven |
+|---|---|---|---|---|
+| P02 net 06:00–07:00 | 72 MW | A+B+E | saatlik | High |
+| P05 net 06:00–07:00 | 68 MW | A+B+E | saatlik | High |
+| P02 net 07:00–08:00 | 72 MW | A+B+E | saatlik | High |
+| P05 net 07:00–08:00 | 67 MW | A+B+E | saatlik | High |
+| P02 net 08:00–09:00 | 72 MW | A+B+E | saatlik | High |
+| P05 net 08:00–09:00 | 68 MW | A+B+E | saatlik | High |
+| P02 net 09:00–10:00 | 54 MW | A+E | saatlik | Medium |
+| P05 net 09:00–10:00 | 68 MW | A+B+E | saatlik | High |
+| P02 net 10:00–11:00 | 48 MW | A+B+E | saatlik | High |
+| P05 net 10:00–11:00 | 68 MW | A+E | saatlik | High |
+| P02 net 11:00–12:00 | 48 MW | A+B+E | saatlik | High |
+| P05 net 11:00–12:00 | 68 MW | A+E | saatlik | High |
+| P02 net 12:00–13:00 | 48 MW | A+B+E | saatlik | High |
+| P05 net 12:00–13:00 | 68 MW | A+E | saatlik | High |
+| P02 net 13:00–14:00 | 48 MW | A+B+E | saatlik | High |
+| P05 net 13:00–14:00 | 68 MW | A+E | saatlik | High |
+| P02 net enerji 06:00–14:00 | 462 MWh | uzlaştırılmış | 8 saat | Medium |
+| P05 net enerji 06:00–14:00 | 543 MWh | uzlaştırılmış | 8 saat | High |
+
+</details>
+
+
+## Soru 17: Hangi kaynağa güvenebiliriz?
+
+_Mod: deterministik agent · araç çağrıları: source_scorecard → get_data_issues_
+
+### Ölçümle desteklenen bulgular
+**Kaynak güvenilirlik karnesi** (tesis-saat bazında, uzlaştırılmış değere göre)
+| Kaynak | Uyumlu | Çelişen | Dışlanan | Eksik/kısmi | Uyum oranı | Değerlendirme | En çok sorun |
+|---|---|---|---|---|---|---|---|
+| A | 36/40 | 0 | 0 | 4 | %90 | Dikkatli kullan | P03 (3 saat), P04 (1 saat) |
+| B | 34/40 | 1 | 4 | 1 | %85 | Dikkatli kullan | P05 (4 saat), P02 (1 saat), P04 (1 saat) |
+| E | 40/40 | 0 | 0 | 0 | %100 | Güvenilir |  |
+
+**2 veri sorunu** (kritik 2, uyarı 0)
+- [Critical] **NET_ABOVE_GROSS** (A, P03): P03 13:15: net 54 MW, brüt 50 MW'tan büyük — fiziksel olarak imkânsız. → _Değer hesaba alınmaz; saat diğer kaynaklarla uzlaştırılır._
+- [Critical] **UNIT_MISMATCH** (B, P05): P05 merkezi raporu 10:00–14:00 arası '68.0' kW bildiriyor (≈0.068 MW). Telemetri/sayaç ≈68 MW. Değer büyük olasılıkla MW biriminde yazılmış (kW sütununa). Zamanlama D:E04 ile örtüşüyor. → _B değeri bu saatlerde hesaba alınmaz; otomatik ×1000 düzeltme yapılmaz (iş birimi teyidi gerekir)._
+
+### Bilinmeyen / kesin cevap verilmeyen
+- Uyum oranı kaynakların birbirinden bağımsız olduğu varsayımına dayanır; ortak bir hata zinciri varsa oran yanıltıcı derecede yüksek olabilir.
+- Eksik/kısmi: telemetride 4/4 dilim yok ya da kaynakta kayıt yok; bu kaynak o saatte uzlaştırmaya katılmadı.
+
+<details><summary>Sayı kanıtları (kaynak · kapsama · güven)</summary>
+
+| Sayı | Değer | Kaynak | Kapsama | Güven |
+|---|---|---|---|---|
+| A uyum oranı | 90 % | yalnızca A vs uzlaştırılmış | 40 tesis-saat | High |
+| B uyum oranı | 85 % | yalnızca B vs uzlaştırılmış | 40 tesis-saat | High |
+| E uyum oranı | 100 % | yalnızca E vs uzlaştırılmış | 40 tesis-saat | High |
+
+</details>
+
+
+## Soru 18: 09:10'da ne biliyorduk, ne değişti?
+
+_Mod: deterministik agent · araç çağrıları: compare_as_of → get_plant_hourly_
+
+### Ölçümle desteklenen bulgular
+**09:10 itibarıyla bilinen ile 14:02 itibarıyla bilinen karşılaştırması**
+- 09:10'da kapanmış saatlerin filo toplamı: 1242 MWh → aynı saatler bugün: 1242 MWh (0 MWh).
+- Sonradan kapanan saat: 5
+
+| Tesis | Saat | Önce (MW, güven) | Sonra (MW, güven) | Neden |
+|---|---|---|---|---|
+| P05 | 07:00–08:00 | 67 (Orta) | 67 (Yüksek) | Geç düzeltme ulaştı: A00030 (P05 07:15) 09:20'de düzeltildi: brüt/net 76/68 → 72/64 MW. |
+
+**P05 (SHIP-E, kapasite 80 MW)**
+| Saat | Net (MW) | Hedef | Sapma | Güven | A | B | E | Dayanak |
+|---|---|---|---|---|---|---|---|---|
+| 06:00–07:00 | 68 | 70 | -2 | Yüksek | 68 | 68 | 68 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 07:00–08:00 | 67 | 70 | -3 | Yüksek | 67 | 67 | 67 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 08:00–09:00 | 68 | 70 | -2 | Yüksek | 68 | 68 | 68 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 09:00–10:00 | 68 | 70 | -2 | Yüksek | 68 | 68 | 68 | A ve B ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 10:00–11:00 | 68 | 70 | -2 | Yüksek | 68 | 0,068 ⊘ | 68 | A ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 11:00–12:00 | 68 | 70 | -2 | Yüksek | 68 | 0,068 ⊘ | 68 | A ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 12:00–13:00 | 68 | 70 | -2 | Yüksek | 68 | 0,068 ⊘ | 68 | A ve E tolerans (±0.5 MW) içinde uyumlu. |
+| 13:00–14:00 | 68 | 70 | -2 | Yüksek | 68 | 0,068 ⊘ | 68 | A ve E tolerans (±0.5 MW) içinde uyumlu. |
+_✗ çelişiyor, ⊘ politika gereği dışlandı, (%) telemetri kapsaması._
+
+### Olası açıklama (ölçümle tutarlı, nedeni teyit edilmemiş)
+- P05 07:00–08:00: Geç düzeltme ulaştı: A00030 (P05 07:15) 09:20'de düzeltildi: brüt/net 76/68 → 72/64 MW.
+
+### Bilinmeyen / kesin cevap verilmeyen
+- 09:10'da gönderilmiş bir rapor varsa 1 tesis-saat için yeniden ifade (restatement) gerekir.
+
+<details><summary>Sayı kanıtları (kaynak · kapsama · güven)</summary>
+
+| Sayı | Değer | Kaynak | Kapsama | Güven |
+|---|---|---|---|---|
+| Filo enerji, 09:10 bilgisiyle | 1242 MWh | uzlaştırılmış (o anki veri) | 3 saat | Medium |
+| Aynı saatler, 14:02 bilgisiyle | 1242 MWh | uzlaştırılmış (güncel veri) | 3 saat | High |
+| P05 07:00–08:00 revizyon | 67 MW | güncel uzlaştırma | önce 67 | High |
+| P05 net 06:00–07:00 | 68 MW | A+B+E | A %100 | High |
+| P05 net 07:00–08:00 | 67 MW | A+B+E | A %100 | High |
+| P05 net 08:00–09:00 | 68 MW | A+B+E | A %100 | High |
+| P05 net 09:00–10:00 | 68 MW | A+B+E | A %100 | High |
+| P05 net 10:00–11:00 | 68 MW | A+E | A %100 | High |
+| P05 net 11:00–12:00 | 68 MW | A+E | A %100 | High |
+| P05 net 12:00–13:00 | 68 MW | A+E | A %100 | High |
+| P05 net 13:00–14:00 | 68 MW | A+E | A %100 | High |
+
+</details>
+
+
 ## Onay akışı (insan adımı, agent dışı)
 - Onaysız gönderim: **NotConfirmed** — Gönderim için açık onay (confirm=true) ve onaylayan kişi gerekir.
 - Onaylı gönderim: **Submitted** — Mock kayıt oluşturuldu: INC-20261127-60F6E0
-- Tekrar gönderim: **Duplicate** — Bu bulgular için kayıt zaten gönderilmiş: INC-20261127-60F6E0 (15:44, onaylayan operasyon.yoneticisi). Tekrar gönderilmedi.
+- Tekrar gönderim: **Duplicate** — Bu bulgular için kayıt zaten gönderilmiş: INC-20261127-60F6E0 (16:24, onaylayan operasyon.yoneticisi). Tekrar gönderilmedi.

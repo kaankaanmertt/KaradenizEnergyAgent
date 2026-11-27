@@ -28,6 +28,11 @@ Bu çalışma boyunca Claude Code (Claude Opus 5.5) kod, test ve doküman üreti
 - **Nasıl fark edildi:** Üretilen `gun-ozeti.md` okunurken.
 - **Düzeltme:** Bölüm artık açıklanmayan anomalilerden ve kısıtlama kayıtlarından üretiliyor. Commit: "fix(report): gün özetindeki sabit cümle…".
 
+## 6. Push sırasında bir commit kayboldu (uzak repo kısa süre tutarsız kaldı)
+- **Ne oldu:** Dokümanları dışarıda bırakmak için kod commit'leri ayrı bir dala tek tek aktarılıyordu (cherry-pick). AI, ikinci commit için yanlış bir referans (`HEAD@{0}`) verdi; bu çakışma üretti. Çakışma `git cherry-pick --abort` ile geri alındı. Ancak abort, aynı komutla uygulanmış **ilk commit'i de geri aldı**. Ardından yalnızca arayüz commit'i push edildi. Sonuç: uzak repoda arayüz vardı ama ihtiyaç duyduğu backend değişikliği (`/api/insights`, yeni mod alanı) yoktu.
+- **Nasıl fark edildi:** Push sonrası `git log` çıktısında "deterministik agent kapsamı" commit'i görünmüyordu.
+- **Düzeltme:** Eksik commit aktarılıp tekrar push edildi. Push'tan önce `git diff --quiet main HEAD -- src tests` ile kodun yerel daldan birebir aynı olduğu doğrulandı. Bu kontrol artık her push'tan önce yapılıyor. Uzak repo birkaç dakika tutarsız kaldı.
+
 ## Doğrulanmamış / çalıştırılmamış kısım (açıkça)
 - **Claude modu gerçek API ile çalıştırılmadı.** Bu ortamda API anahtarı yok. `ClaudeBrain` derleniyor; hata durumunda deterministik planlayıcıya geçiş ve sayı koruyucusu sahte LLM ile test edildi (`Llm_failure_falls_back_to_deterministic_planner`, `Number_guard_flags_numbers_not_in_tool_output`). Ancak gerçek model çağrısı, araç döngüsü ve server-side fallback parametresi canlı doğrulanmadı.
 - Örnek trace (`docs/ornek-calistirma/`) offline modda üretildi.

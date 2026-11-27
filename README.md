@@ -35,7 +35,7 @@ data/<paket>/*.csv ─► Data (bağımsız yükleyiciler, dosyayı değiştirme
 | `src/KaradenizEnergy.Web/Agent` | Araçlar, `ClaudeBrain`, `RuleBasedBrain`, `QueryParser`, `NumberGuard`, `TraceRecorder`, `AgentService` |
 | `src/KaradenizEnergy.Web/Cases` | Taslak, onay ve idempotent gönderim |
 | `src/KaradenizEnergy.Web/ClientApp` | React arayüzü (derleme çıktısı `wwwroot`) |
-| `tests/KaradenizEnergy.Tests` | 62 test: enerji/süreç mantığı, araç/veri hatası, yetkisiz aksiyon, ayrıştırıcı, paket içe aktarma |
+| `tests/KaradenizEnergy.Tests` | 74 test: enerji/süreç mantığı, araç/veri hatası, yetkisiz aksiyon, ayrıştırıcı, paket içe aktarma, ek analizler (bkz. `docs/test-senaryolari.md`) |
 
 ### AI / deterministik sorumluluk ayrımı
 | Deterministik kod | LLM (Claude) |
@@ -45,7 +45,7 @@ data/<paket>/*.csv ─► Data (bağımsız yükleyiciler, dosyayı değiştirme
 | Duruş sınıfı, olay doğrulama, öncelik puanı | Sonucu Türkçe anlatma |
 | Taslak içeriği; gönderim yalnızca insan onayıyla | — (gönderim aracı LLM'e verilmez) |
 
-LLM metnindeki her sayı araç çıktılarında aranır; bulunmayan sayı uyarı olarak gösterilir (`NumberGuard`). LLM erişilemezse ya da hata verirse aynı araçları kullanan deterministik planlayıcı devreye girer.
+LLM metnindeki her sayı araç çıktılarında aranır; bulunmayan sayı uyarı olarak gösterilir (`NumberGuard`). Asıl mod LLM gerektirmeyen deterministik agent'tır; Claude isteğe bağlıdır ve hata verirse deterministik agent devreye girer.
 
 ### Cevap biçimi
 Her cevap üç bölüme ayrılır:
@@ -109,21 +109,40 @@ dotnet test
 Örnek konfigürasyon `src/KaradenizEnergy.Web/appsettings.json` dosyasındaki `App` bölümüdür. Ortam değişkeniyle de verilebilir, ör. `App__DataPath`, `App__Llm__Mode`.
 
 ### Model erişimi
-Claude modu için `ANTHROPIC_API_KEY` ortam değişkeni gerekir. Anahtar repoda tutulmaz.
+**Gerekmez.** Asıl mod **deterministik agent**tır ve API anahtarı olmadan tam çalışır:
+- Kural tabanlı planlayıcı soruyu 17 araca çevirir.
+- Araç sonucuna göre ek sorgu yapar (ör. güveni düşük saat için kaynak dökümü).
+- Belirsiz soruda durup açıklama ister, takip sorularında bağlamı korur.
+- Türkçe karakter olmadan yazılan soruları da anlar.
 
-```powershell
-$env:ANTHROPIC_API_KEY = "<anahtarınız>"
-```
-```powershell
-dotnet run --project src/KaradenizEnergy.Web --launch-profile http -- --mode claude
-```
+Tüm case soruları ve testler bu modla çalışır.
 
-Uygulama resmi `Anthropic` .NET SDK'sını kullanır (Messages API, araç döngüsü uygulamada). Ayarlar:
-- `effort: medium`
-- Sistem istemi önbelleği açık.
-- Model reddi için sunucu tarafı yedek model (`server-side-fallback`) açık.
+**İsteğe bağlı Claude modu.** Aynı araçları Claude da kullanabilir. `ANTHROPIC_API_KEY` ortam değişkeni verilip `--mode auto` ya da `--mode claude` ile başlatılır; anahtar repoda tutulmaz.
+- Uygulama resmi `Anthropic` .NET SDK'sını kullanır (Messages API, araç döngüsü uygulamada).
+- Ayarlar: `effort: medium`, sistem istemi önbelleği açık, model reddi için sunucu tarafı yedek model açık.
+- LLM hata verirse deterministik agent'a geçilir.
+- LLM metnindeki sayılar araç çıktılarıyla karşılaştırılır.
+- Bu mod canlı API ile test edilmedi.
 
-**Anahtar yoksa** sistem tam olarak çalışır; yalnızca deterministik planlayıcıyla cevap verir.
+### Agent'ın cevaplayabildiği soru türleri
+| Soru türü | Örnek |
+|---|---|
+| Saatlik filo, hedef sapması, güven | "06:00–14:00 saat bazında filo net üretimi ve hedef sapması nedir?" |
+| Toplam enerji ve plan | "Bugün toplam kaç MWh ürettik?" |
+| Düşüş analizi ve kaynak karşılaştırması | "09:00–11:00 arasında üretim neden düştü?" |
+| Duruşlar (planlı, plansız, veri kesintisi) | "Bugün duran tesis oldu mu?" |
+| İnceleme önceliği ve taslak | "Hangi tesisler için inceleme kaydı açılmalı?" |
+| Tesis durumu ve nedeni | "P02 nasıl?", "P01 neden hedefin altında?" |
+| Tesis karşılaştırma ve sıralama | "P02 ile P05'i karşılaştır", "En çok sapan tesis hangisi?" |
+| Kaynak güvenilirliği | "Hangi kaynağa güvenebiliriz?" |
+| As-of revizyon farkı | "09:10'da ne biliyorduk, ne değişti?" |
+| Veri sorunları, olay–ölçüm tutarlılığı | "Veri sorunları neler?", "Olay kayıtları tutarlı mı?" |
+
+Reddettiği istekler:
+- Veri dışı dönem.
+- Kayıt gönderme (yalnızca taslak hazırlar).
+- Olay metnindeki talimatlar.
+- Uzlaşma olmayan saat için "kesin" sayı.
 
 ## En önemli üç karar
 1. **Tek "doğru kaynak" yerine bağımsız kaynak uyumu (policy K6).**
@@ -172,5 +191,23 @@ Ayrıntı: `docs/policy.md`.
 
   Bu durumlarda sonuç "test edilemedi" ya da yanlış "desteklenmiyor" olabilir. Bu yüzden sonuç *kanıt*tır, *hüküm* değildir.
 
+### Ek göstergeler (raporlama ekibi için)
+- **Kaynak güvenilirlik karnesi:** her kaynağın tesis-saatlerin yüzde kaçında uzlaştırılmış değere uyduğunu gösterir; çelişen, dışlanan ve eksik kalan saatler de ayrılır. Örnek pakette sonuçlar: E %100, A %90 (4 kısmi saat), B %85 (1 çelişki, 4 birim hatası).
+  - *Hangi kararı iyileştirir:* hangi beslemenin düzeltilmesi gerektiği ve tek kaynakla rapor verilip verilemeyeceği.
+  - *Ne zaman yanıltır:* kaynaklar ortak bir hata zincirini paylaşıyorsa.
+- **As-of revizyon farkı:** "09:10'da ne biliyorduk, şimdi ne biliyoruz?" sorusunu cevaplar. Daha önce raporlanmış hangi tesis-saat sayısının geç düzeltme ya da sonradan gelen kayıtla değiştiğini listeler. Örnekte tek değişiklik var: P05 07–08 saatinin güveni Orta'dan Yüksek'e çıktı.
+  - *Hangi kararı iyileştirir:* gönderilmiş bir raporun yeniden ifade edilmesi gerekip gerekmediği.
+- **Tesis sıralaması ve karşılaştırma:** sapma (MWh ve %) ile veri sorunları birlikte gösterilir.
+
+### Arayüz
+Koyu (varsayılan) ve açık tema var. Bölümler:
+- **Genel bakış:**
+  - KPI kartları (plan halkası, sapma, duruş, güven).
+  - Güven renkli saatlik grafik: plan çizgisi, sapma rozetleri, A/B/E kaynak noktaları, kaynak bazlı ipucu.
+  - "Nereye bakmalı" listesi: tıklanınca agent'a soru gider.
+  - Mini grafikli tesis kartları.
+- **Diğer görünümler:** tesisler, inceleme kayıtları (onay diyaloğu), veri kalitesi (kaynak karnesi + filtreli sorunlar), olay ↔ ölçüm, zaman çizelgeli trace, gün özeti (indirilebilir).
+- **Agent paneli:** sağda genişletilebilir çekmece; öneri soruları, araç izi, sayı kanıt tablosu.
+
 ## Teslim dosyaları
-`docs/first-look.md` (ilk commit, değiştirilmedi) · `docs/first-look-duzeltmeler.md` · `docs/policy.md` · `docs/review.md` · `docs/design.md` · `docs/ai-usage.md` · `docs/gun-ozeti.md` (sistem çıktısı) · `docs/ornek-calistirma/` (örnek transcript + `trace.jsonl`).
+`docs/first-look.md` (ilk commit, değiştirilmedi) · `docs/first-look-duzeltmeler.md` · `docs/policy.md` · `docs/review.md` · `docs/design.md` · `docs/ai-usage.md` · `docs/test-senaryolari.md` · `docs/gun-ozeti.md` (sistem çıktısı) · `docs/ornek-calistirma/` (örnek transcript + `trace.jsonl`).

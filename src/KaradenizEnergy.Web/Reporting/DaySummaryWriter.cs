@@ -36,7 +36,9 @@ public static class DaySummaryWriter
         sb.AppendLine("## Nereye bakmalı (öncelik sırası)");
         foreach (var r in s.Reviews.Take(5))
         {
-            var lead = r.Measured.FirstOrDefault() ?? r.Unknowns.FirstOrDefault() ?? "";
+            // Veri kalitesi kayıtlarında kritik sorun, operasyonel kayıtlarda enerji açığı öne çıkar.
+            var lead = (r.Category.StartsWith("Veri") ? r.Measured.FirstOrDefault(m => m.StartsWith('[')) : null)
+                       ?? r.Measured.FirstOrDefault() ?? r.Unknowns.FirstOrDefault() ?? "";
             sb.AppendLine($"{r.Rank}. **{r.Plant} — {r.Priority} {r.Category}** (puan {F(r.Score)}): {Trim(lead, 190)}");
         }
         sb.AppendLine();
@@ -60,7 +62,10 @@ public static class DaySummaryWriter
         sb.AppendLine("## Bilinmeyenler");
         foreach (var h in s.FleetHours.Where(h => h.Confidence < Confidence.High))
             sb.AppendLine($"- {ctx.Range(h.Hour, h.Hour.AddHours(1))} güven {C(h.Confidence)}: {Trim(string.Join(" ", h.Notes), 200)}");
-        sb.AppendLine("- Kısıtlamanın (P02) teknik nedeni ve bitişi doğrulanmadı; P01'in gün boyu 5 MW altında kalmasını açıklayan kayıt yok.");
+        foreach (var u in s.Unexplained.Where(u => u.Code is "PERSISTENT_UNDER_TARGET" or "NET_ABOVE_GROSS" or "SOURCE_CONFLICT"))
+            sb.AppendLine($"- Açıklanmayan: {Trim(u.Description, 180)}");
+        foreach (var e in s.EventAssessments.Where(e => e.Category == EventCategory.RestrictionStart))
+            sb.AppendLine($"- {e.EventId} ({e.Plant}) kısıtlama kaydı: \"{Trim(e.Text, 120)}\" — neden ve bitiş ölçümle doğrulanamaz.");
         return sb.ToString();
     }
 

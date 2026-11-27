@@ -35,7 +35,7 @@ data/<paket>/*.csv ─► Data (bağımsız yükleyiciler, dosyayı değiştirme
 | `src/KaradenizEnergy.Web/Agent` | Araçlar, `ClaudeBrain`, `RuleBasedBrain`, `QueryParser`, `NumberGuard`, `TraceRecorder`, `AgentService` |
 | `src/KaradenizEnergy.Web/Cases` | Taslak, onay ve idempotent gönderim |
 | `src/KaradenizEnergy.Web/ClientApp` | React arayüzü (derleme çıktısı `wwwroot`) |
-| `tests/KaradenizEnergy.Tests` | 55 test: enerji/süreç mantığı, araç/veri hatası, yetkisiz aksiyon, ayrıştırıcı |
+| `tests/KaradenizEnergy.Tests` | 62 test: enerji/süreç mantığı, araç/veri hatası, yetkisiz aksiyon, ayrıştırıcı, paket içe aktarma |
 
 ### AI / deterministik sorumluluk ayrımı
 | Deterministik kod | LLM (Claude) |
@@ -92,6 +92,19 @@ dotnet test
 | `--mode auto\|claude\|offline` | `auto`: API anahtarı varsa Claude kullanılır, yoksa deterministik planlayıcı. |
 | `--model <id>` | Varsayılan `claude-opus-5-5`. |
 | `--runtime <klasör>` | Trace ve mock outbox klasörü. Varsayılan `runtime/`, git dışıdır. |
+
+### Arayüzden veri paketi ve as-of
+Üst bardaki **Veri paketi** düğmesi şunları yapar:
+- **Paket seçimi:** yapılandırmadaki paket ile içe aktarılan paketler arasında seçim yapılır.
+- **İçe aktarma:** CSV dosyaları ya da tek bir `.zip` sürüklenip bırakılır.
+  - Dosya türü ada göre değil, başlık satırına göre tanınır.
+  - Tesis referansı zorunludur. Diğer eksik kaynaklar uyarı olarak gösterilir.
+  - Zip içindeki klasör yolları atılır. CSV dışındaki dosyalar yok sayılır.
+  - Paket `runtime/packages/<id>/` altına kopyalanır; orijinal dosyalar değişmez.
+- **As-of seçimi:** "o anda ne biliyorduk?" sorusu için bilgi anı seçilir.
+- **Paket değişince:** sohbet ve taslaklar kapanır, gönderilmiş kayıtlar korunur.
+
+**Agent** rozeti hangi modun kullanıldığını ve nedenini gösterir (ör. "ANTHROPIC_API_KEY tanımlı değil"). Son LLM hatası da burada görünür.
 
 Örnek konfigürasyon `src/KaradenizEnergy.Web/appsettings.json` dosyasındaki `App` bölümüdür. Ortam değişkeniyle de verilebilir, ör. `App__DataPath`, `App__Llm__Mode`.
 

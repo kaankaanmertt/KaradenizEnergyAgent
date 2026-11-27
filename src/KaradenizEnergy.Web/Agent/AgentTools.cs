@@ -154,6 +154,14 @@ public sealed class ToolRegistry
             Schema(), _ => Prioritize()),
         new("draft_review_case", "Bir tesis için inceleme kaydı TASLAĞI hazırlar. Göndermez; gönderim yalnızca kullanıcının arayüzdeki açık onayıyla yapılır.",
             Schema(("plant", "string", "Tesis kodu (ya da referansta olmayan kod, ör. SHIP-F)", null)), DraftCase),
+        new("source_scorecard", "Kaynak güvenilirlik karnesi: A/B/E kaynaklarının tesis-saatlerde uzlaştırmaya ne sıklıkla uyduğu, çeliştiği, dışlandığı, eksik kaldığı.",
+            Schema(), _ => SourceScorecard()),
+        new("compare_as_of", "İki bilgi anı (as-of) arasında hangi tesis-saat sayılarının değiştiğini gösterir (geç düzeltme, sonradan gelen kayıt). Raporun yeniden ifade edilmesi gerekip gerekmediğini söyler.",
+            Schema(("as_of", "string", "Önceki bilgi anı, 'HH:mm' (ör. '09:10')", null), ("later_as_of", "string", "Sonraki bilgi anı; boşsa güncel", null)), CompareAsOf),
+        new("rank_plants", "Tesisleri plan sapmasına (MWh ve %) ve veri sorunlarına göre sıralar.",
+            Schema(("from", "string", TimeDesc, null), ("to", "string", TimeDesc, null)), RankPlants),
+        new("compare_plants", "Birden fazla tesisi saat saat yan yana karşılaştırır.",
+            Schema(("plants", "string", "Virgülle ayrılmış tesis kodları, ör. 'P02,P05'", null), ("from", "string", TimeDesc, null), ("to", "string", TimeDesc, null)), ComparePlants),
         new("request_clarification", "Soru belirsizse kullanıcıya açıklama sorusu sorar ve turu bitirir.",
             Schema(("question", "string", "Kullanıcıya sorulacak soru", null)), a =>
                 new ToolResult(a.Str("question") ?? "Sorunuzu biraz daha açabilir misiniz?", null, [], [], [],
@@ -481,6 +489,118 @@ public sealed class ToolRegistry
         return new ToolResult(sb.ToString(), S.Reviews, facts,
             S.Reviews.SelectMany(r => r.PossibleExplanations.Select(x => $"{r.Plant}: {x}")).ToList(),
             S.Reviews.SelectMany(r => r.Unknowns.Select(x => $"{r.Plant}: {x}")).ToList());
+    }
+
+    private ToolResult SourceScorecard()
+    {
+        var sc = Insights.SourceScorecard(S);
+        var sb = new StringBuilder();
+        sb.AppendLine("**Kaynak güvenilirlik karnesi** (tesis-saat bazında, uzlaştırılmış değere göre)");
+        sb.AppendLine("| Kaynak | Uyumlu | Çelişen | Dışlanan | Eksik/kısmi | Uyum oranı | Değerlendirme | En çok sorun |").AppendLine("|---|---|---|---|---|---|---|---|");
+        var facts = new List<Fact>();
+        foreach (var s in sc)
+        {
+            sb.AppendLine($"| {s.Source} | {s.Agreed}/{s.PlantHours} | {s.Conflicted} | {s.Excluded} | {s.PartialOrMissing} | %{F(s.AgreementRate * 100, "0.#")} | {s.Verdict} | {string.Join(", ", s.WorstPlants)} |");
+            facts.Add(new($"{s.Source} uyum oranı", Math.Round(s.AgreementRate * 100, 1), "%", $"yalnızca {s.Source} vs uzlaştırılmış", $"{s.PlantHours} tesis-saat", Confidence.High, [], string.Join(", ", s.IssueCodes)));
+        }
+        return new ToolResult(sb.ToString(), sc, facts,
+            [],
+            ["Uyum oranı kaynakların birbirinden bağımsız olduğu varsayımına dayanır; ortak bir hata zinciri varsa oran yanıltıcı derecede yüksek olabilir.",
+             "Eksik/kısmi: telemetride 4/4 dilim yok ya da kaynakta kayıt yok; bu kaynak o saatte uzlaştırmaya katılmadı."]);
+    }
+
+    private ToolResult CompareAsOf(ToolArgs a)
+    {
+        DateTimeOffset ParseAsOf(string name, DateTimeOffset fallback)
+        {
+            var s = a.Str(name);
+            if (s is null) return fallback;
+            if (TimeSpan.TryParseExact(s, ["hh\\:mm", "h\\:mm"], CultureInfo.InvariantCulture, out var ts))
+                return new DateTimeOffset(Ctx.Local(Ctx.WindowStart).Date + ts, Ctx.ReportingOffset);
+            return DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
+                ? t : throw new ToolArgsException($"Zaman okunamadı: '{s}'.");
+        }
+        var earlierAt = ParseAsOf("as_of", Ctx.AsOf);
+        var laterAt = ParseAsOf("later_as_of", Ctx.AsOf);
+        if (earlierAt >= laterAt) throw new ToolArgsException("'as_of', 'later_as_of' anından önce olmalı.");
+        if (earlierAt < Ctx.WindowStart) throw new ToolArgsException($"{Ctx.Hm(earlierAt)} veri penceresinden önce; o anda hiç veri yoktu.");
+
+        var earlier = AnalysisEngine.Run(Ctx.Package, _analysis.Options.Policy, earlierAt);
+        var later = laterAt == Ctx.AsOf ? S : AnalysisEngine.Run(Ctx.Package, _analysis.Options.Policy, laterAt);
+        var r = Insights.Revisions(earlier, later);
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"**{Ctx.Hm(r.EarlierAsOf)} itibarıyla bilinen ile {Ctx.Hm(r.LaterAsOf)} itibarıyla bilinen karşılaştırması**");
+        sb.AppendLine($"- {Ctx.Hm(r.EarlierAsOf)}'da kapanmış saatlerin filo toplamı: {F(r.EarlierEnergyMwh, "0.#")} MWh → aynı saatler bugün: {F(r.LaterEnergyMwhSameHours, "0.#")} MWh ({Sg(r.LaterEnergyMwhSameHours - r.EarlierEnergyMwh)} MWh).");
+        sb.AppendLine($"- Sonradan kapanan saat: {r.NewlyClosedHours.Count}");
+        if (r.Changed.Count == 0) sb.AppendLine("- Önceden raporlanmış hiçbir tesis-saat değeri ya da güveni değişmedi.");
+        else
+        {
+            sb.AppendLine().AppendLine("| Tesis | Saat | Önce (MW, güven) | Sonra (MW, güven) | Neden |").AppendLine("|---|---|---|---|---|");
+            foreach (var c in r.Changed)
+                sb.AppendLine($"| {c.Plant} | {Ctx.Range(c.Hour, c.Hour.AddHours(1))} | {F(c.BeforeMw)} ({ConfTr(c.BeforeConfidence)}) | {F(c.AfterMw)} ({ConfTr(c.AfterConfidence)}) | {c.Reason} |");
+        }
+        var facts = new List<Fact>
+        {
+            new($"Filo enerji, {Ctx.Hm(r.EarlierAsOf)} bilgisiyle", r.EarlierEnergyMwh, Units.Mwh, "uzlaştırılmış (o anki veri)", $"{earlier.FleetHours.Count} saat", earlier.FleetHours.Select(f => f.Confidence).DefaultIfEmpty(Confidence.None).Min(), []),
+            new($"Aynı saatler, {Ctx.Hm(r.LaterAsOf)} bilgisiyle", r.LaterEnergyMwhSameHours, Units.Mwh, "uzlaştırılmış (güncel veri)", $"{earlier.FleetHours.Count} saat", Confidence.High, []),
+        };
+        foreach (var c in r.Changed)
+            facts.Add(new($"{c.Plant} {Ctx.Range(c.Hour, c.Hour.AddHours(1))} revizyon", c.AfterMw, Units.Mw, "güncel uzlaştırma", $"önce {F(c.BeforeMw)}", c.AfterConfidence, c.Refs));
+        return new ToolResult(sb.ToString(), r, facts,
+            r.Changed.Select(c => $"{c.Plant} {Ctx.Range(c.Hour, c.Hour.AddHours(1))}: {c.Reason}").ToList(),
+            r.Changed.Count > 0 ? [$"{Ctx.Hm(r.EarlierAsOf)}'da gönderilmiş bir rapor varsa {r.Changed.Count} tesis-saat için yeniden ifade (restatement) gerekir."] : []);
+    }
+
+    private ToolResult RankPlants(ToolArgs a)
+    {
+        var (from, to, note) = a.HourRange();
+        var ranks = Insights.RankPlants(S, from, to);
+        var sb = new StringBuilder();
+        sb.AppendLine($"**Tesis sıralaması {Ctx.Range(from, to)}** (plan sapmasına göre, en kötüden)");
+        sb.AppendLine("| Sıra | Tesis | Enerji (MWh) | Plan (MWh) | Sapma (MWh) | Sapma % | Kritik/uyarı veri sorunu | Güven |").AppendLine("|---|---|---|---|---|---|---|---|");
+        var facts = new List<Fact>();
+        var i = 0;
+        foreach (var r in ranks)
+        {
+            sb.AppendLine($"| {++i} | {r.Plant} | {F(r.EnergyMwh, "0.#")} | {F(r.PlanMwh, "0.#")} | {Sg(r.DeviationMwh)} | {Sg(r.DeviationPct)} | {r.CriticalIssues}/{r.WarningIssues} | {ConfTr(r.Confidence)} |");
+            facts.Add(new($"{r.Plant} sapma % {Ctx.Range(from, to)}", r.DeviationPct, "%", "uzlaştırılmış / plan", $"{Ctx.Range(from, to)}", r.Confidence, []));
+            facts.Add(new($"{r.Plant} plan sapması {Ctx.Range(from, to)}", r.DeviationMwh, Units.Mwh, "uzlaştırılmış − plan", $"{Ctx.Range(from, to)}", r.Confidence, []));
+        }
+        if (note is not null) sb.AppendLine($"_{note}_");
+        return new ToolResult(sb.ToString(), ranks, facts, [], ["Sapma sıralaması nedeni söylemez; planlı duruş saatlerinde hedef 0 olduğu için sapma küçüktür."]);
+    }
+
+    private ToolResult ComparePlants(ToolArgs a)
+    {
+        var codes = (a.Str("plants") ?? throw new ToolArgsException("'plants' gerekli (ör. 'P02,P05')."))
+            .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries);
+        var plants = codes.Select(c => Ctx.Package.FindPlant(c) ?? throw new ToolArgsException($"Tesis bulunamadı: '{c}'.")).DistinctBy(p => p.Id).ToList();
+        if (plants.Count < 2) throw new ToolArgsException("Karşılaştırma için en az iki tesis gerekli.");
+        var (from, to, note) = a.HourRange();
+        var sb = new StringBuilder();
+        sb.AppendLine($"**{string.Join(" / ", plants.Select(p => p.Id))} karşılaştırması (net MW / hedef, güven)**");
+        sb.AppendLine($"| Saat | {string.Join(" | ", plants.Select(p => p.Id))} |").AppendLine($"|---|{string.Concat(plants.Select(_ => "---|"))}");
+        var facts = new List<Fact>();
+        foreach (var h in Ctx.Hours.Where(h => h >= from && h < to))
+        {
+            var cells = plants.Select(p =>
+            {
+                var ph = S.PlantHours.FirstOrDefault(x => x.Plant == p.Id && x.Hour == h);
+                if (ph is null) return "—";
+                facts.Add(new($"{p.Id} net {Ctx.Range(h, h.AddHours(1))}", ph.ValueMw, Units.Mw, Sources(ph), "saatlik", ph.Confidence, ph.Refs.ToList()));
+                return $"{F(ph.ValueMw)} / {F(ph.TargetMw)} ({ConfTr(ph.Confidence)})";
+            });
+            sb.AppendLine($"| {Ctx.Range(h, h.AddHours(1))} | {string.Join(" | ", cells)} |");
+        }
+        sb.AppendLine("| **Toplam MWh (sapma)** | " + string.Join(" | ", plants.Select(p =>
+        {
+            var e = S.Energy(from, to, p.Id);
+            facts.Add(new($"{p.Id} net enerji {Ctx.Range(from, to)}", e.EnergyMwh, Units.Mwh, "uzlaştırılmış", $"{e.HoursIncluded} saat", e.Confidence, []));
+            return $"{F(e.EnergyMwh, "0.#")} ({Sg(e.DeviationMwh)})";
+        })) + " |");
+        if (note is not null) sb.AppendLine($"_{note}_");
+        return new ToolResult(sb.ToString(), null, facts, [], []);
     }
 
     private ToolResult DraftCase(ToolArgs a)

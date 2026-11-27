@@ -37,8 +37,8 @@ public sealed class AgentService
     /// <summary>Arayüzdeki mod rozeti: hangi mod, neden, son LLM hatası.</summary>
     public object ModeInfo => new
     {
-        mode = _llm is null ? "offline" : "claude",
-        label = Mode,
+        mode = _llm is null ? "deterministic" : "claude",
+        label = _llm is null ? "Deterministik agent" : Mode,
         reason = _modeReason,
         lastLlmError = _lastLlmError
     };
@@ -47,11 +47,11 @@ public sealed class AgentService
     {
         var mode = options.Llm.Mode.ToLowerInvariant();
         if (mode == "offline")
-            return (null, "Yapılandırmada offline seçildi (--mode offline / App__Llm__Mode). Cevaplar deterministik planlayıcıdan.");
+            return (null, "Deterministik agent: soruyu araçlara kural tabanlı planlayıcı çevirir, tüm sayılar testli hesaplardan gelir. LLM anahtarı gerekmez (yapılandırma: --mode offline).");
         var hasKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"))
                      || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN"));
         if (mode == "auto" && !hasKey)
-            return (null, "ANTHROPIC_API_KEY tanımlı değil; auto mod deterministik planlayıcıya düştü. Anahtarı ortam değişkeni olarak verip sunucuyu yeniden başlatın.");
+            return (null, "Deterministik agent: soruyu araçlara kural tabanlı planlayıcı çevirir, tüm sayılar testli hesaplardan gelir. LLM anahtarı gerekmez. İsteğe bağlı: ANTHROPIC_API_KEY verilirse aynı araçları Claude da kullanabilir.");
         return (new ClaudeBrain(new AnthropicClient(), options.Llm, tools, analysis),
             mode == "claude" ? $"Claude zorunlu ({options.Llm.Model}). Hata olursa deterministik planlayıcıya geçilir."
                              : $"API anahtarı bulundu; Claude ({options.Llm.Model}) kullanılıyor. Hata olursa deterministik planlayıcıya geçilir.");

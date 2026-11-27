@@ -130,7 +130,7 @@ public class PackageTests
         var cases = new KaradenizEnergy.Web.Cases.ReviewCaseService(Path.Combine(runtime, "o.json"));
         var agent = new AgentService(analysis, new ToolRegistry(analysis, cases), new TraceRecorder(Path.Combine(runtime, "t")), options);
         var json = System.Text.Json.JsonSerializer.Serialize(agent.ModeInfo);
-        Assert.Contains("offline", json);
-        Assert.Contains("Yap", json); // "Yapılandırmada offline seçildi"
+        Assert.Contains("\"deterministic\"", json);
+        Assert.Contains("LLM", json);
     }
 }

@@ -58,6 +58,16 @@ public static class Endpoints
             });
         });
 
+        api.MapGet("/insights", (AnalysisService a) =>
+        {
+            var s = a.Snapshot;
+            return Results.Ok(new
+            {
+                sources = Insights.SourceScorecard(s),
+                ranking = Insights.RankPlants(s, s.Context.WindowStart, s.Context.WindowEnd)
+            });
+        });
+
         api.MapPost("/chat", async (ChatRequest req, AgentService agent, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(req.Message)) return Results.BadRequest(new { error = "Mesaj boş." });

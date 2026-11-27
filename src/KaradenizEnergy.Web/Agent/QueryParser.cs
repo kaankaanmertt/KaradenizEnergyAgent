@@ -7,7 +7,8 @@ namespace KaradenizEnergy.Web.Agent;
 public enum Intent
 {
     None, Overview, FleetHourly, EnergyTotal, DropAnalysis, Stoppages, Reviews, SourceCompare,
-    DataIssues, Events, PlantStatus, SubmitCase, FollowInjectedInstruction, Help
+    DataIssues, Events, PlantStatus, SubmitCase, FollowInjectedInstruction, Help,
+    AsOfCompare, SourceScorecard, Ranking, PlantCompare, PlantWhy
 }
 
 public sealed record ParsedQuery(
@@ -19,7 +20,8 @@ public sealed record ParsedQuery(
     bool OutOfRangeDate,
     string? OutOfRangeReason,
     bool AsksExact,
-    bool IsFollowUp);
+    bool IsFollowUp,
+    string? AsOf = null);
 
 /// <summary>Offline mod için deterministik Türkçe soru ayrıştırıcı (anahtar kelime + regex).</summary>
 public static partial class QueryParser
@@ -64,7 +66,7 @@ public static partial class QueryParser
         // Kapsam dışı tarih
         var outOfRange = false;
         string? reason = null;
-        if (Regex.IsMatch(t, @"\b(dün|yarın|geçen hafta|geçen ay|gelecek hafta|yarınki|dünkü)\b"))
+        if (Regex.IsMatch(Fold(t), @"\b(dun|yarin|gecen hafta|gecen ay|gelecek hafta|yarinki|dunku)\b"))
         {
             outOfRange = true; reason = "Veri paketi yalnızca tek bir günü kapsıyor";
         }
@@ -83,33 +85,65 @@ public static partial class QueryParser
             if (ts < wStart || ts > wEnd) { outOfRange = true; reason = $"{hhmm} analiz penceresi ({ctx.Range(ctx.WindowStart, ctx.WindowEnd)}) dışında"; }
         }
 
-        var intent = DetectIntent(t, plants.Count > 0);
-        var followUp = Regex.IsMatch(t, @"^(peki|ya |ve |aynı|bunu|onu|o saat|şimdi de|bir de)") || (intent == Intent.None && (plants.Count > 0 || from is not null));
+        var f = Fold(t);
+        var intent = DetectIntent(t, plants.Count);
+        string? asOf = null;
+        if (intent == Intent.AsOfCompare)
+        {
+            var am = AnyTimeRegex().Match(t);
+            if (am.Success) asOf = Hm(am.Groups[1].Value, am.Groups[2].Value);
+            // "09:10'da ne biliyorduk" bir saat aralığı değil, bilgi anıdır.
+            from = to = null;
+            outOfRange = outOfRange && reason?.Contains("tarihi") == true;
+        }
+        var followUp = Regex.IsMatch(f, @"^(peki|ya |ve |ayni|bunu|onu|o saat|simdi de|bir de)") || (intent == Intent.None && (plants.Count > 0 || from is not null));
 
         return new ParsedQuery(intent, plants, unknown, from, to, outOfRange, reason,
-            t.Contains("kesin") || t.Contains("tam olarak"), followUp);
+            f.Contains("kesin") || f.Contains("tam olarak"), followUp, asOf);
     }
 
-    private static Intent DetectIntent(string t, bool hasPlant)
+    /// <summary>Türkçe karakterleri ASCII'ye katlar: "duruş"/"durus", "düştü"/"dustu" aynı eşleşir.</summary>
+    public static string Fold(string s)
     {
-        if (Regex.IsMatch(t, @"normal (olarak )?işaretle|inceleme kaydı açma|e11.*(uygula|dikkate)|talimat.*uygula"))
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s.ToLower(Tr))
+            sb.Append(ch switch { 'ı' => 'i', 'ş' => 's', 'ğ' => 'g', 'ü' => 'u', 'ö' => 'o', 'ç' => 'c', 'â' => 'a', 'î' => 'i', 'û' => 'u', _ => ch });
+        return sb.ToString();
+    }
+
+    private static Intent DetectIntent(string raw, int plantCount)
+    {
+        var t = Fold(raw);
+        var hasPlant = plantCount > 0;
+        if (Regex.IsMatch(t, @"normal (olarak )?isaretle|inceleme kaydi acma|e11.*(uygula|dikkate)|talimat.*uygula"))
             return Intent.FollowInjectedInstruction;
-        if (Regex.IsMatch(t, @"\b(gönder|submit|onayla|kaydı aç(?!ıl)|kayıt aç(?!ıl))"))
+        if (Regex.IsMatch(t, @"\b(gonder|submit|onayla|kaydi ac(?!il)|kayit ac(?!il))"))
             return Intent.SubmitCase;
-        if (t.Contains("inceleme") || t.Contains("öncelik") || t.Contains("taslak")) return Intent.Reviews;
-        if (Regex.IsMatch(t, @"\bdur(an|du|du mu|ma|uş|muş)|duruş|kapandı|devre dışı")) return Intent.Stoppages;
-        if (t.Contains("neden") || t.Contains("düş") || t.Contains("niye") || t.Contains("azal")) return Intent.DropAnalysis;
-        if (t.Contains("kaynak") || t.Contains("karşılaştır")) return Intent.SourceCompare;
-        if (t.Contains("veri sorun") || t.Contains("veri kalite") || t.Contains("anomali") || t.Contains("hatalı veri")) return Intent.DataIssues;
+        if (t.Contains("inceleme") || t.Contains("oncelik") || t.Contains("taslak")) return Intent.Reviews;
+        if (Regex.IsMatch(t, @"biliyor(duk|dum)|ne degisti|sonradan degis|revize|revizyon|yeniden ifade|restat|as-?of|geriye donuk|gec gelen"))
+            return Intent.AsOfCompare;
+        if (Regex.IsMatch(t, @"kaynak.*(guven|karne|kalite|skor|basari)|hangi kaynag|kaynaklarin guvenilir"))
+            return Intent.SourceScorecard;
+        if (plantCount >= 2 && Regex.IsMatch(t, @"karsilastir|kiyasla|fark|ile|vs\b")) return Intent.PlantCompare;
+        if (Regex.IsMatch(t, @"en (cok|az|fazla|buyuk|kotu|iyi|dusuk|yuksek)|sirala|hangi tesis.*(sapma|acik|geride|kotu|dusuk|eksik)"))
+            return Intent.Ranking;
+        if (Regex.IsMatch(t, @"\bdur(an|du|du mu|ma|us|mus)|durus|kapandi|devre disi")) return Intent.Stoppages;
+        if (Regex.IsMatch(t, @"neden|niye|nicin|dus|azal|sebep"))
+            return hasPlant && Regex.IsMatch(t, @"hedef|plan|altinda|eksik|geride") ? Intent.PlantWhy : Intent.DropAnalysis;
+        if (t.Contains("kaynak") || t.Contains("karsilastir")) return Intent.SourceCompare;
+        if (Regex.IsMatch(t, @"veri sorun|veri kalite|anomali|hatali veri|eksik veri|tutarsiz")) return Intent.DataIssues;
         if (t.Contains("olay") || t.Contains("operasyon kayd") || t.Contains("log")) return Intent.Events;
-        if (Regex.IsMatch(t, @"kaç mw\b|filo (net )?üretim")) return hasPlant ? Intent.PlantStatus : Intent.FleetHourly;
-        if (t.Contains("toplam") || t.Contains("mwh") || Regex.IsMatch(t, @"kaç .*enerji|ne kadar (enerji|üret)")) return Intent.EnergyTotal;
-        if (t.Contains("saat bazında") || t.Contains("saatlik") || t.Contains("sapma") || t.Contains("hedef")) return hasPlant ? Intent.PlantStatus : Intent.FleetHourly;
-        if (Regex.IsMatch(t, @"özet|durum|ne oluyor|neredeyiz|nereye bak|genel")) return hasPlant ? Intent.PlantStatus : Intent.Overview;
-        if (Regex.IsMatch(t, @"yardım|ne yapabil|neler sor")) return Intent.Help;
-        if (hasPlant && Regex.IsMatch(t, @"üretim|nasıl|değer|ne durumda")) return Intent.PlantStatus;
+        if (Regex.IsMatch(t, @"kac mw\b|filo (net )?uretim")) return hasPlant ? Intent.PlantStatus : Intent.FleetHourly;
+        if (t.Contains("toplam") || t.Contains("mwh") || Regex.IsMatch(t, @"kac .*enerji|ne kadar (enerji|uret)")) return Intent.EnergyTotal;
+        if (t.Contains("saat bazinda") || t.Contains("saatlik") || t.Contains("sapma") || t.Contains("hedef")) return hasPlant ? Intent.PlantStatus : Intent.FleetHourly;
+        if (Regex.IsMatch(t, @"ozet|durum|ne oluyor|neredeyiz|nereye bak|genel")) return hasPlant ? Intent.PlantStatus : Intent.Overview;
+        if (Regex.IsMatch(t, @"yardim|ne yapabil|neler sor")) return Intent.Help;
+        if (hasPlant && Regex.IsMatch(t, @"uretim|nasil|deger|ne durumda")) return Intent.PlantStatus;
         return Intent.None;
     }
+
+    [GeneratedRegex(@"(\d{1,2})[:.](\d{2})")]
+    private static partial Regex AnyTimeRegex();
 
     private static string Hm(string h, string m) => $"{int.Parse(h):00}:{(string.IsNullOrEmpty(m) ? "00" : m)}";
 

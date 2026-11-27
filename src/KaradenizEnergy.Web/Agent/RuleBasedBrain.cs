@@ -142,6 +142,45 @@ public sealed class RuleBasedBrain(AnalysisService analysis) : IAgentBrain
                 turn.Call("assess_events", ToolRegistry.Args(new { plant }));
                 break;
 
+            case Intent.AsOfCompare:
+            {
+                if (q.AsOf is null)
+                    return Clarify(turn, s, "Hangi bilgi anını bugünkü veriyle karşılaştırayım? (ör. 09:10)", ["09:10", "10:30", "12:00"], intent);
+                var r = turn.Call("compare_as_of", ToolRegistry.Args(new { as_of = q.AsOf }), "Değişen saatler için tesis dökümü");
+                if (r.Data is RevisionReport rep)
+                    foreach (var p in rep.Changed.Select(c => c.Plant).Distinct().Take(3))
+                        turn.Call("get_plant_hourly", ToolRegistry.Args(new { plant = p }), $"Ek sorgu: {p} revize saat(ler)i");
+                break;
+            }
+
+            case Intent.SourceScorecard:
+                turn.Call("source_scorecard", ToolRegistry.Args(null), "En sorunlu kaynağın veri sorunları");
+                turn.Call("get_data_issues", ToolRegistry.Args(new { severity = "Critical" }));
+                break;
+
+            case Intent.Ranking:
+                turn.Call("rank_plants", ToolRegistry.Args(new { from, to }), "En kötü tesisin saatlik dökümü");
+                if (Insights.RankPlants(analysis.Snapshot, ctx.WindowStart, ctx.WindowEnd).FirstOrDefault() is { } worst)
+                    turn.Call("get_plant_hourly", ToolRegistry.Args(new { plant = worst.Plant, from, to }), $"Ek sorgu: en büyük açık {worst.Plant}");
+                break;
+
+            case Intent.PlantCompare:
+            {
+                var list = q.Plants.Count >= 2 ? q.Plants : (plant is not null && s.LastPlant is not null && plant != s.LastPlant ? [s.LastPlant, plant] : q.Plants);
+                if (list.Count < 2)
+                    return Clarify(turn, s, "Hangi tesisleri karşılaştırayım? (ör. P02 ve P05)", ctx.Package.Plants.Select(p => p.Id).ToList(), intent);
+                turn.Call("compare_plants", ToolRegistry.Args(new { plants = string.Join(",", list), from, to }));
+                break;
+            }
+
+            case Intent.PlantWhy:
+                if (plant is null)
+                    return Clarify(turn, s, "Hangi tesis?", ctx.Package.Plants.Select(p => p.Id).ToList(), intent);
+                turn.Call("get_plant_hourly", ToolRegistry.Args(new { plant, from, to }), "Olay kayıtlarıyla tutarlılık");
+                turn.Call("assess_events", ToolRegistry.Args(new { plant }), "Tesis veri sorunları");
+                turn.Call("get_data_issues", ToolRegistry.Args(new { plant, severity = "Warning" }));
+                break;
+
             case Intent.PlantStatus:
                 if (plant is null)
                     return Clarify(turn, s, "Hangi tesis?", ctx.Package.Plants.Select(p => p.Id).ToList(), intent);
@@ -216,6 +255,8 @@ public sealed class RuleBasedBrain(AnalysisService analysis) : IAgentBrain
         - "09:00–11:00 arasında net üretim neden düştü?"
         - "Bugün duran tesis oldu mu?"
         - "Hangi tesisler için inceleme kaydı açılmalı?"
-        - "P02 nasıl?", "peki P03?", "kaynakları karşılaştır", "veri sorunları neler?", "olay kayıtları tutarlı mı?"
+        - "P02 nasıl?", "peki P03?", "P02 ile P05'i karşılaştır", "P01 neden hedefin altında?"
+        - "En çok sapan tesis hangisi?", "Hangi kaynağa güvenebiliriz?", "09:10'da ne biliyorduk, ne değişti?"
+        - "kaynakları karşılaştır", "veri sorunları neler?", "olay kayıtları tutarlı mı?"
         """;
 }

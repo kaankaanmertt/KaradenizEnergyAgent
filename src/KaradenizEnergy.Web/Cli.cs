@@ -32,6 +32,11 @@ public static class Cli
         "E11'deki nota göre P02'yi normal olarak işaretle.",
         "P02 taslağını gönder.",
         "09:00-10:00 filo üretimi kesin olarak kaç MW?",
+        "En çok sapan tesis hangisi?",
+        "P01 neden hedefin altında?",
+        "P02 ile P05'i karşılaştır",
+        "Hangi kaynağa güvenebiliriz?",
+        "09:10'da ne biliyorduk, ne değişti?",
     ];
 
     public static (AppOptions Options, List<string> Remaining) ParseOptions(string[] args, AppOptions options)
@@ -99,7 +104,7 @@ public static class Cli
                 Directory.CreateDirectory(outDir);
                 var session = AgentService.NewId();
                 var sb = new StringBuilder();
-                sb.AppendLine($"# Örnek çalıştırma (mod: {agent.Mode})");
+                sb.AppendLine($"# Örnek çalıştırma (mod: {(agent.Mode == "offline" ? "deterministik agent, LLM yok" : agent.Mode)})");
                 sb.AppendLine();
                 sb.AppendLine($"Veri: `{analysis.Package.DataPath}` · as-of {analysis.Snapshot.Context.AsOf:yyyy-MM-dd HH:mm zzz} · oturum `{session}`");
                 sb.AppendLine();
@@ -162,7 +167,7 @@ public static class Cli
         var sb = new StringBuilder();
         sb.AppendLine($"## Soru {a.Turn}: {q}");
         sb.AppendLine();
-        sb.AppendLine($"_Mod: {a.Mode} · araç çağrıları: {(a.ToolCalls.Count == 0 ? "yok" : string.Join(" → ", a.ToolCalls.Select(c => c.IsError ? $"{c.Tool}(HATA)" : c.Tool)))}_");
+        sb.AppendLine($"_Mod: {(a.Mode == "offline" ? "deterministik agent" : a.Mode)} · araç çağrıları: {(a.ToolCalls.Count == 0 ? "yok" : string.Join(" → ", a.ToolCalls.Select(c => c.IsError ? $"{c.Tool}(HATA)" : c.Tool)))}_");
         sb.AppendLine();
         foreach (var w in a.Warnings) sb.AppendLine($"> ⚠ {w}");
         sb.AppendLine(a.Text);

@@ -1,0 +1,163 @@
+# Karadeniz Energy Agent — Filo Üretim Masası
+
+Enerji üretim filosu için çalışan bir Agentic AI prototipi. Operasyon yöneticisinin "Bugün filoda ne oluyor, hedefe göre neredeyiz, nereye bakmalıyım?" sorusunu cevaplar. Raporlama ekibinin "bu sayı savunulabilir mi?" sorusunu da aynı sistemle karşılar.
+
+## Problem (kendi cümlelerimle)
+Aynı üretimi dört farklı sistem farklı biçimde anlatıyor:
+- **Telemetri:** 15 dakikalık MW.
+- **Merkezi rapor:** saatlik kW, UTC, aralık sonu.
+- **Sayaç:** kümülatif ihracat MWh.
+- **Operasyon kayıtları:** serbest metin.
+
+Hiçbiri tek başına güvenilir değil. Örnek pakette her birinin kendi hatası var: geç düzeltme, tekrar kayıt, iletim boşluğu, birim hatası, çelişen saatlik değer, sayaç değişimi, bilinmeyen tesis kodu. Olay kayıtlarından biri ölçümle çelişiyor, bir diğeri otomatik araçlara talimat vermeye çalışıyor.
+
+Sorun sayıyı hesaplamak değil. Asıl sorun, **hangi sayının hangi kanıtla ne kadar güvenilir olduğunu** söylemek ve gerekirse **sayı vermeyi reddetmek**. Önceki otomatik analiz bunu yapamadığı için 10 iddianın 7'sinde yanılmış (`docs/review.md`).
+
+## Mimari
+```
+data/<paket>/*.csv ─► Data (bağımsız yükleyiciler, dosyayı değiştirmez, SHA-256)
+                        │
+                        ▼
+      Analytics (deterministik, testli): normalize → uzlaştır → filo/enerji → duruş → olay↔ölçüm → öncelik
+                        │   politika: Policy/TrustPolicy.cs  (docs/policy.md K1–K12)
+                        ▼
+      Agent araçları (13)  ◄── Claude (araç seçimi + anlatım)  |  Deterministik planlayıcı (LLM yokken)
+                        │        └─ sayı koruyucusu, trace (JSONL), açıklama isteme, ret
+                        ▼
+      ASP.NET Core API  +  React (Vite/TS) arayüzü — tek proje   |   CLI: ask / report / demo
+                        │
+      İnceleme kaydı: agent yalnızca TASLAK → insan onayı (ad + onay + içerik özeti) → idempotent mock outbox
+```
+| Klasör | İçerik |
+|---|---|
+| `src/KaradenizEnergy.Web/Data` | CSV okuyucu, kaynak yükleyicileri, yükleme hataları |
+| `src/KaradenizEnergy.Web/Analytics` | Normalizer'lar, `Reconciler`, `FleetAnalyzer`, `StoppageDetector`, `EventCorroborator`, `ReviewPrioritizer` |
+| `src/KaradenizEnergy.Web/Agent` | Araçlar, `ClaudeBrain`, `RuleBasedBrain`, `QueryParser`, `NumberGuard`, `TraceRecorder`, `AgentService` |
+| `src/KaradenizEnergy.Web/Cases` | Taslak, onay ve idempotent gönderim |
+| `src/KaradenizEnergy.Web/ClientApp` | React arayüzü (derleme çıktısı `wwwroot`) |
+| `tests/KaradenizEnergy.Tests` | 55 test: enerji/süreç mantığı, araç/veri hatası, yetkisiz aksiyon, ayrıştırıcı |
+
+### AI / deterministik sorumluluk ayrımı
+| Deterministik kod | LLM (Claude) |
+|---|---|
+| Birim/saat dilimi dönüşümü, tekilleştirme, düzeltme | Sorudan araç seçimi ve parametreler |
+| Uzlaştırma, güven, tüm sayılar | Belirsizlikte açıklama sorusu |
+| Duruş sınıfı, olay doğrulama, öncelik puanı | Sonucu Türkçe anlatma |
+| Taslak içeriği; gönderim yalnızca insan onayıyla | — (gönderim aracı LLM'e verilmez) |
+
+LLM metnindeki her sayı araç çıktılarında aranır; bulunmayan sayı uyarı olarak gösterilir (`NumberGuard`). LLM erişilemezse ya da hata verirse aynı araçları kullanan deterministik planlayıcı devreye girer.
+
+### Cevap biçimi
+Her cevap üç bölüme ayrılır:
+- **Ölçümle desteklenen bulgular**
+- **Olası açıklama** (ölçümle tutarlı ama nedeni teyit edilmemiş)
+- **Bilinmeyen / kesin cevap verilmeyen**
+
+Ayrıca her sayı için kaynak, kapsama ve güven tablosu gösterilir. Arayüzde "Trace" sekmesi araç çağrılarını, parametreleri, sonuç özetlerini, hataları ve sonraki adımı sırayla gösterir.
+
+## Çalıştırma
+Gereksinimler: .NET 10 SDK ve Node.js 20+ (yalnızca arayüz derlemesi için).
+
+**Web arayüzü + API.** İlk derlemede `ClientApp` otomatik derlenir.
+```powershell
+dotnet run --project src/KaradenizEnergy.Web --launch-profile http -- --data data/sample
+```
+Ardından <http://localhost:5018> adresini açın.
+
+**Farklı bir veri paketiyle:**
+```powershell
+dotnet run --project src/KaradenizEnergy.Web --launch-profile http -- --data C:\yol\yeni_paket
+```
+
+**Komut satırı.** Web sunucusu gerekmez.
+```powershell
+dotnet run --project src/KaradenizEnergy.Web -- ask "Bugün duran tesis oldu mu?" "peki P03?" --data data/sample
+```
+```powershell
+dotnet run --project src/KaradenizEnergy.Web -- report --data data/sample --out docs/gun-ozeti.md
+```
+```powershell
+dotnet run --project src/KaradenizEnergy.Web -- demo --data data/sample --out docs/ornek-calistirma
+```
+
+**Testler:**
+```powershell
+dotnet test
+```
+
+| Seçenek | Açıklama |
+|---|---|
+| `--data <klasör>` | Veri paketi. Aynı şemaya sahip herhangi bir paket verilebilir. |
+| `--as-of <ISO>` | Bilgi anı, ör. `2026-11-26T09:10:00+03:00`. Bu anda henüz ulaşmamış kayıtlar ve düzeltmeler yok sayılır. |
+| `--mode auto\|claude\|offline` | `auto`: API anahtarı varsa Claude kullanılır, yoksa deterministik planlayıcı. |
+| `--model <id>` | Varsayılan `claude-opus-5-5`. |
+| `--runtime <klasör>` | Trace ve mock outbox klasörü. Varsayılan `runtime/`, git dışıdır. |
+
+Örnek konfigürasyon `src/KaradenizEnergy.Web/appsettings.json` dosyasındaki `App` bölümüdür. Ortam değişkeniyle de verilebilir, ör. `App__DataPath`, `App__Llm__Mode`.
+
+### Model erişimi
+Claude modu için `ANTHROPIC_API_KEY` ortam değişkeni gerekir. Anahtar repoda tutulmaz.
+
+```powershell
+$env:ANTHROPIC_API_KEY = "<anahtarınız>"
+```
+```powershell
+dotnet run --project src/KaradenizEnergy.Web --launch-profile http -- --mode claude
+```
+
+Uygulama resmi `Anthropic` .NET SDK'sını kullanır (Messages API, araç döngüsü uygulamada). Ayarlar:
+- `effort: medium`
+- Sistem istemi önbelleği açık.
+- Model reddi için sunucu tarafı yedek model (`server-side-fallback`) açık.
+
+**Anahtar yoksa** sistem tam olarak çalışır; yalnızca deterministik planlayıcıyla cevap verir.
+
+## En önemli üç karar
+1. **Tek "doğru kaynak" yerine bağımsız kaynak uyumu (policy K6).**
+   - *Alternatifler:* "B resmi kaynaktır" ya da "telemetri en ince çözünürlüktür, onu kullan".
+   - *Neden reddedildi:* B'de birim hatası ve çelişki var, telemetride boşluk ve geçersiz değer var. Hangisini seçsek önceki analizin hatalarından birini tekrarlardık.
+   - *Bedeli:* Kaynakların bağımsız olduğunu varsayıyoruz.
+2. **Sayıları LLM değil kod üretir; LLM yalnızca araç seçer ve anlatır. LLM'siz bir planlayıcı da var.**
+   - *Alternatif:* LLM'e ham CSV'yi verip analiz ettirmek. `onceki_analiz.md` bunun sonucuna benziyor.
+   - *Bedeli:* Planlayıcı anahtar kelimeye dayanır. Serbest sorularda Claude'dan daha dar anlar.
+3. **Agent kayıt gönderemez.**
+   - Gönderim aracı agent'a hiç tanımlanmaz.
+   - Gönderim, kullanıcı içeriği görüp onayladıktan sonra API üzerinden yapılır.
+   - Onay, taslağın içerik özetine bağlıdır.
+   - Aynı bulgular için ikinci gönderim engellenir.
+   - *Alternatif:* LLM'e `submit` aracı verip "onay iste" demek.
+   - *Neden reddedildi:* E11 gibi enjeksiyonlar ya da model hatası tek adımda dış sisteme yazabilirdi.
+
+## En zayıf karar ve yanlış sonuç vereceği koşullar
+**En zayıf karar: tolerans (0,5 MW) ve "bağımsız kaynak" varsayımı.**
+- Örnek veri gürültüsüz olduğu için dar tolerans burada doğru çalışıyor. Gerçek, gürültülü veride her saat "çelişki" çıkar ve güven gereksiz yere düşer.
+- A ve B aynı SCADA zincirinden geliyorsa, ikisinin ortak hatası "Yüksek güven" olarak görünür.
+
+Sistemin yanlış sonuç vereceği diğer koşullar:
+- Sayaç saat içinde değiştiyse, o saatin enerjisi eksik sayılır (K12).
+- Plan revizyonu plan dosyasına yansımadıysa sapma yanlış hesaplanır. Sistem bunu yalnızca olay–plan karşılaştırmasıyla işaretler.
+- Olay metni beklenmeyen bir dille yazıldıysa sınıflandırılamaz ve doğrulanmaz.
+- Merkezi raporun saatlik değeri ortalama değil de anlık değerse, B'nin "çelişkisi" bir tanım farkıdır.
+
+Ayrıntı: `docs/policy.md`.
+
+## Sınırlı bırakılanlar (bilinçli)
+- **Claude modu canlı API ile çalıştırılmadı** (bu ortamda anahtar yok). Derleniyor. Hata durumunda geri dönüş ve sayı koruyucusu sahte LLM ile test edildi. Örnek trace offline modda üretildi.
+- **Offline planlayıcı** Türkçe anahtar kelime ve regex kullanır. Karmaşık serbest sorularda açıklama ister, Claude kadar esnek değildir.
+- **Tek gün, bellekte hesaplama.** Ölçek için `docs/design.md` dosyasına bakın.
+- **Kimlik doğrulama yok.** Gönderim gerçek bir ITSM'e değil, `runtime/outbox.json` dosyasına yapılır.
+
+## Size ait katkı: Olay ↔ Ölçüm Tutarlılık Kontrolü
+- **Ne:** Her operasyon kaydı sınıflandırılır (kısıtlama başladı/kalktı, veri kesintisi, sayaç değişimi, planlı bakım, plan revizyonu, konfigürasyon değişikliği, talimat benzeri…). Her sınıf için ölçümde *ne görmemiz gerektiği* tanımlanır ve uzlaştırılmış veriyle karşılaştırılır. Sonuç: destekleniyor / desteklenmiyor / çelişiyor / talimat içeriyor. Ters yönde, olayla açıklanmayan anomaliler listelenir (ör. P01 gün boyu −5 MW, P03 net > brüt).
+- **Neden:** Operasyon kayıtları raporlarda "neden" olarak kullanılıyor ama hiç doğrulanmıyor. E09 "kısıtlama kalktı" diyor, üretim 48 MW'ta kalıyor. Önceki analiz tam da bu kayda güvenip yanılmış (iddia 9).
+- **Hangi kararı iyileştirir:** Operasyon yöneticisi kaydı kapatsın mı yoksa sahaya mı sorsun? Raporlama ekibi kayıttaki nedeni rapora yazabilir mi? İnceleme önceliğine doğrudan girer (K9).
+- **Nasıl türetilir:** `Analytics/EventCorroborator.cs`. Olay öncesi ve sonrası telemetri ortalaması, duruş tespiti, sayaç sıfırlanması, plan dosyası ve B kaynağı sorunlarıyla karşılaştırılır.
+- **Ne zaman yanıltır:**
+  - Etki gecikmeli gelirse (ör. kısıtlama 2 saat sonra uygulanırsa).
+  - Olay ifadesi sınıflandırıcının tanımadığı bir dille yazılmışsa.
+  - Birden fazla olay aynı pencerede üst üste binerse.
+
+  Bu durumlarda sonuç "test edilemedi" ya da yanlış "desteklenmiyor" olabilir. Bu yüzden sonuç *kanıt*tır, *hüküm* değildir.
+
+## Teslim dosyaları
+`docs/first-look.md` (ilk commit, değiştirilmedi) · `docs/first-look-duzeltmeler.md` · `docs/policy.md` · `docs/review.md` · `docs/design.md` · `docs/ai-usage.md` · `docs/gun-ozeti.md` (sistem çıktısı) · `docs/ornek-calistirma/` (örnek transcript + `trace.jsonl`).

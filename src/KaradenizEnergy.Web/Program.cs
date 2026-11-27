@@ -16,8 +16,19 @@ var builder = WebApplication.CreateBuilder(args);
 // Seçenekler: appsettings.json "App" bölümü → ortam değişkeni (App__DataPath) → komut satırı (--data).
 var options = builder.Configuration.GetSection("App").Get<AppOptions>() ?? new AppOptions();
 var (opts, _) = Cli.ParseOptions(args, options);
-opts.DataPath = Path.GetFullPath(opts.DataPath, builder.Environment.ContentRootPath);
-opts.RuntimePath = Path.GetFullPath(opts.RuntimePath, builder.Environment.ContentRootPath);
+// Göreli yol: önce proje klasörüne (appsettings), bulunamazsa çalışma klasörü ve üst klasörlerine göre (--data data/sample).
+string Resolve(string p, bool mustExist)
+{
+    var fromContent = Path.GetFullPath(p, builder.Environment.ContentRootPath);
+    return Directory.Exists(fromContent) || Path.IsPathRooted(p) ? fromContent : Cli.ResolvePath(p, mustExist);
+}
+opts.DataPath = Resolve(opts.DataPath, mustExist: true);
+opts.RuntimePath = Resolve(opts.RuntimePath, mustExist: false);
+if (!Directory.Exists(opts.DataPath))
+{
+    Console.Error.WriteLine($"Veri klasörü bulunamadı: {opts.DataPath}. --data <klasör> ile verin.");
+    return 2;
+}
 
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton<AnalysisService>();

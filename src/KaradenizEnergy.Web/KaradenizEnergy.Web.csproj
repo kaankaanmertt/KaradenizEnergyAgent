@@ -4,10 +4,40 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <SpaRoot>ClientApp/</SpaRoot>
+    <!-- SkipSpaBuild=true ile React derlemesi atlanır (yalnızca backend testleri için). -->
+    <SkipSpaBuild Condition="'$(SkipSpaBuild)' == ''">false</SkipSpaBuild>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.14.0" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- React kaynakları derlemeye/yayına içerik olarak girmesin; yalnızca wwwroot çıktısı yayınlanır. -->
+    <Content Remove="$(SpaRoot)**" />
+    <None Remove="$(SpaRoot)**" />
+    <None Include="$(SpaRoot)**" Exclude="$(SpaRoot)node_modules\**" />
+  </ItemGroup>
+
+  <!-- Tek proje: dotnet build/run, wwwroot yoksa React arayüzünü de derler. -->
+  <Target Name="BuildSpa" BeforeTargets="Build" Condition="'$(SkipSpaBuild)' != 'true' And !Exists('wwwroot\index.html')">
+    <Message Importance="high" Text="React arayüzü derleniyor (ClientApp → wwwroot)..." />
+    <Exec Command="npm ci --no-fund --no-audit" WorkingDirectory="$(SpaRoot)" Condition="!Exists('$(SpaRoot)node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
+  </Target>
+
+  <!-- dotnet publish her zaman güncel arayüzü derler ve yayına ekler. -->
+  <Target Name="PublishSpa" AfterTargets="ComputeFilesToPublish" Condition="'$(SkipSpaBuild)' != 'true'">
+    <Exec Command="npm ci --no-fund --no-audit" WorkingDirectory="$(SpaRoot)" />
+    <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
+    <ItemGroup>
+      <SpaDist Include="wwwroot\**" />
+      <ResolvedFileToPublish Include="@(SpaDist->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>%(SpaDist.Identity)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>

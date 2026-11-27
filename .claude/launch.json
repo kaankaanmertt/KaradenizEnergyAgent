@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/KaradenizEnergy.Web", "--launch-profile", "http", "--", "--mode", "offline"],
+      "port": 5018
+    }
+  ]
+}

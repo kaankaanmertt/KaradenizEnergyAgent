@@ -64,7 +64,10 @@ public static class Cli
             return 2;
         }
         var analysis = new AnalysisService(options);
-        var cases = new ReviewCaseService(Path.Combine(options.RuntimePath, "outbox.json"));
+        // demo kendi outbox'ını kullanır; gerçek oturumların mock kayıtlarıyla karışmaz.
+        var outbox = verb == "demo" ? Path.Combine(options.RuntimePath, "demo-outbox.json") : Path.Combine(options.RuntimePath, "outbox.json");
+        if (verb == "demo" && File.Exists(outbox)) File.Delete(outbox);
+        var cases = new ReviewCaseService(outbox);
         var trace = new TraceRecorder(Path.Combine(options.RuntimePath, "traces"));
         var tools = new ToolRegistry(analysis, cases);
         var agent = new AgentService(analysis, tools, trace, options);
@@ -75,7 +78,7 @@ public static class Cli
             case "report":
             {
                 var md = DaySummaryWriter.Write(analysis.Snapshot);
-                if (Out() is { } path) { await File.WriteAllTextAsync(path, md); Console.WriteLine($"YazÄ±ldÄ±: {path}"); }
+                if (Out() is { } path) { await File.WriteAllTextAsync(path, md); Console.WriteLine($"Yazıldı: {path}"); }
                 else Console.WriteLine(md);
                 return 0;
             }
@@ -109,7 +112,7 @@ public static class Cli
                 var draft = cases.Drafts.FirstOrDefault();
                 if (draft is not null)
                 {
-                    sb.AppendLine("## Onay akÄ±ÅŸÄ± (insan adÄ±mÄ±, agent dÄ±ÅŸÄ±)");
+                    sb.AppendLine("## Onay akışı (insan adımı, agent dışı)");
                     var r0 = cases.Submit(draft.DraftId, new SubmitRequest(false, null, draft.ContentHash));
                     var r1 = cases.Submit(draft.DraftId, new SubmitRequest(true, "operasyon.yoneticisi", draft.ContentHash));
                     var r2 = cases.Submit(draft.DraftId, new SubmitRequest(true, "operasyon.yoneticisi", draft.ContentHash));
@@ -121,7 +124,7 @@ public static class Cli
                 }
                 await File.WriteAllTextAsync(Path.Combine(outDir, "transcript.md"), sb.ToString());
                 File.Copy(trace.PathFor(session), Path.Combine(outDir, "trace.jsonl"), overwrite: true);
-                Console.WriteLine($"YazÄ±ldÄ±: {Path.Combine(outDir, "transcript.md")} ve trace.jsonl");
+                Console.WriteLine($"Yazıldı: {Path.Combine(outDir, "transcript.md")} ve trace.jsonl");
                 return 0;
             }
         }

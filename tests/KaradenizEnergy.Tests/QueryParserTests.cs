@@ -31,7 +31,7 @@ public class QueryParserTests
     [Fact]
     public void Demo_script_source_is_valid_utf8_text()
     {
-        Assert.All(Cli.DemoScript, q => Assert.DoesNotContain("Ã", q));
+        Assert.All(Cli.DemoScript, q => Assert.DoesNotMatch("[ÃÄÅÂ]|â€", q));
         Assert.Contains("–", Cli.DemoScript[0]);
     }
 

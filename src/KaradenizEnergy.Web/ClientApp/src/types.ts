@@ -48,7 +48,7 @@ export interface Dashboard {
   events: EventAssessment[]; unexplained: { plant: string; code: string; description: string }[]; reviews: ReviewCandidate[]
 }
 
-export interface AgentMode { mode: 'offline' | 'claude'; label: string; reason: string; lastLlmError: string | null }
+export interface AgentMode { mode: 'deterministic' | 'claude'; label: string; reason: string; lastLlmError: string | null }
 
 export interface PackageFile { source: string; fileName: string; originalName: string; rows: number; sha256: string }
 export interface DataPackageInfo {
@@ -90,3 +90,13 @@ export interface TraceEvent {
 }
 
 export interface SubmitResult { outcome: string; message: string; draft: Draft | null; caseId: string | null }
+
+export interface SourceScore {
+  source: string; plantHours: number; agreed: number; conflicted: number; excluded: number; partialOrMissing: number
+  agreementRate: number; issueCodes: string[]; worstPlants: string[]; verdict: string
+}
+export interface PlantRank {
+  plant: string; energyMwh: number | null; planMwh: number | null; deviationMwh: number | null; deviationPct: number | null
+  criticalIssues: number; warningIssues: number; confidence: Confidence
+}
+export interface Insights { sources: SourceScore[]; ranking: PlantRank[] }

@@ -1,4 +1,4 @@
-import type { AgentAnswer, Dashboard, DataPackageInfo, Draft, ImportResult, Meta, SubmitResult, TraceEvent } from './types'
+import type { AgentAnswer, Dashboard, DataPackageInfo, Draft, ImportResult, Insights, Meta, SubmitResult, TraceEvent } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok && res.status !== 409 && res.status !== 400) {
@@ -26,6 +26,7 @@ export const api = {
       body: JSON.stringify({ confirm, approvedBy, contentHash }),
     }).then(r => json<SubmitResult>(r)),
   daySummary: () => fetch('/api/report/day-summary').then(r => r.text()),
+  insights: () => fetch('/api/insights').then(r => json<Insights>(r)),
   packages: () =>
     fetch('/api/packages').then(r => json<{ active: string; asOfOverride: string | null; packages: DataPackageInfo[] }>(r)),
   importPackage: async (files: File[], name: string): Promise<ImportResult> => {

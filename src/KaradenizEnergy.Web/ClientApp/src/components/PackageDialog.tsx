@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Clock, Database, UploadCloud, X } from 'lucide-react'
 import { api } from '../api'
 import type { DataPackageInfo, ImportResult } from '../types'
 
@@ -65,89 +66,99 @@ export function PackageDialog({ activeId, currentAsOf, asOfOverride, onClose, on
   const changesPackage = selected !== activeId
 
   return (
-    <dialog ref={ref} className="pkg" onClose={onClose} aria-labelledby="pkg-title">
-      <h2 id="pkg-title">Veri paketi</h2>
-      <p className="muted">Analiz seçilen paketteki altı kaynak dosyadan yapılır. Orijinal dosyalar hiçbir zaman değiştirilmez.</p>
-
-      <section>
-        <h3>Paketler</h3>
-        <ul className="pkg-list" role="radiogroup" aria-label="Paket seçimi">
-          {packages.map(p => (
-            <li key={p.id}>
-              <label className={`pkg-item${p.id === selected ? ' is-selected' : ''}`}>
-                <input type="radio" name="pkg" aria-label={p.name} checked={p.id === selected} onChange={() => setSelected(p.id)} />
-                <span className="pkg-name">{p.name}{p.id === activeId && <em> · kullanımda</em>}</span>
-                <span className="muted">{p.origin} · {p.files.length}/6 kaynak · {p.files.reduce((s, f) => s + f.rows, 0)} satır</span>
-                {p.files.length < 6 && (
-                  <span className="pkg-missing">
-                    Eksik: {Object.keys(sourceName).filter(s => !p.files.some(f => f.source === s)).map(s => sourceName[s]).join(', ')}
-                  </span>
-                )}
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h3>Bilgi anı (as-of)</h3>
-        <label className="check">
-          <input type="checkbox" checked={useDefaultAsOf} onChange={e => setUseDefaultAsOf(e.target.checked)} />
-          Paketin son verisi (telemetrinin merkeze en son ulaştığı an)
-        </label>
-        {!useDefaultAsOf && (
-          <label className="asof">
-            Bu ana kadar ulaşmış veriyle analiz et ({offset})
-            <input type="datetime-local" value={asOf} onChange={e => setAsOf(e.target.value)} />
-          </label>
-        )}
-      </section>
-
-      <div className="actions">
-        <button type="button" className="ghost" onClick={() => ref.current?.close()}>Kapat</button>
-        <button type="button" onClick={activate} disabled={busy}>
-          {changesPackage ? 'Bu paketi kullan' : 'As-of ayarını uygula'}
-        </button>
-      </div>
-      {changesPackage && <p className="muted note">Paket değişince açık sohbet ve taslaklar kapanır; gönderilmiş kayıtlar korunur.</p>}
-
-      <section className="import">
-        <h3>Yeni paket içe aktar</h3>
-        <div
-          className={`drop${dragOver ? ' is-over' : ''}`}
-          onDragOver={e => { e.preventDefault(); setDragOver(true) }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={e => { e.preventDefault(); setDragOver(false); pick(e.dataTransfer.files) }}
-        >
-          <p>CSV dosyalarını ya da tek bir .zip dosyasını buraya bırakın.</p>
-          <p className="muted">Dosya adı önemli değil; tür başlık satırından tanınır. Tesis referansı zorunlu.</p>
-          <label className="file-btn">
-            Dosya seç
-            <input type="file" multiple accept=".csv,.zip" onChange={e => pick(e.target.files)} />
-          </label>
+    <dialog ref={ref} className="modal" onClose={onClose} aria-labelledby="pkg-title">
+      <header className="modal-head">
+        <span className="avatar" style={{ background: "linear-gradient(140deg, var(--high), var(--plan))" }}><Database size={18} /></span>
+        <div>
+          <h2 id="pkg-title">Veri paketi</h2>
+          <p>Analiz seçilen paketteki altı kaynak dosyadan yapılır. Orijinal dosyalar hiçbir zaman değiştirilmez.</p>
         </div>
-        {files.length > 0 && (
-          <>
-            <ul className="plain">{files.map(f => <li key={f.name}>{f.name} <span className="muted">({Math.ceil(f.size / 1024)} KB)</span></li>)}</ul>
-            <label className="asof">
-              Paket adı
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="ör. 27.11 sabah vardiyası" maxLength={80} />
+        <button className="icon-btn" onClick={() => ref.current?.close()} aria-label="Kapat"><X size={16} /></button>
+      </header>
+      <div className="modal-body">
+        <section>
+          <h3>Paketler</h3>
+          <ul className="pkg-list" role="radiogroup" aria-label="Paket seçimi">
+            {packages.map(p => (
+              <li key={p.id}>
+                <label className={`pkg-item${p.id === selected ? " is-selected" : ""}`}>
+                  <input type="radio" name="pkg" aria-label={p.name} checked={p.id === selected} onChange={() => setSelected(p.id)} />
+                  <span className="pkg-name">{p.name}</span>
+                  {p.id === activeId ? <span className="tag ok">kullanımda</span> : <span />}
+                  <span className="muted">{p.origin} · {p.files.length}/6 kaynak · {p.files.reduce((s, f) => s + f.rows, 0)} satır</span>
+                  <span />
+                  {p.files.length < 6 && (
+                    <span className="pkg-missing">
+                      Eksik: {Object.keys(sourceName).filter(s => !p.files.some(f => f.source === s)).map(s => sourceName[s]).join(", ")}
+                    </span>
+                  )}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="stack" style={{ gap: "0.6rem" }}>
+          <h3 style={{ marginBottom: 0 }}><Clock size={15} style={{ verticalAlign: "-2px" }} /> Bilgi anı (as-of)</h3>
+          <label className="check">
+            <input type="checkbox" checked={useDefaultAsOf} onChange={e => setUseDefaultAsOf(e.target.checked)} />
+            Paketin son verisi (telemetrinin merkeze en son ulaştığı an)
+          </label>
+          {!useDefaultAsOf && (
+            <label className="field">
+              Bu ana kadar ulaşmış veriyle analiz et ({offset})
+              <input type="datetime-local" value={asOf} onChange={e => setAsOf(e.target.value)} style={{ maxWidth: "18rem" }} />
             </label>
-            <div className="actions">
-              <button type="button" onClick={doImport} disabled={busy}>{busy ? 'Doğrulanıyor' : 'Doğrula ve içe aktar'}</button>
-            </div>
-          </>
-        )}
-        {result && (
-          <div className={`import-result ${result.ok ? 'ok' : 'bad'}`} role="status">
-            <p><b>{result.ok ? `İçe aktarıldı: ${result.package?.name}. Kullanmak için yukarıdan seçip "Bu paketi kullan"a basın.` : 'İçe aktarılmadı. Aşağıdaki sorunları düzeltip tekrar deneyin.'}</b></p>
-            {result.errors.length > 0 && <ul>{result.errors.map(e => <li key={e} className="err">{e}</li>)}</ul>}
-            {result.warnings.length > 0 && <ul>{result.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
-            {result.ignored.length > 0 && <p className="muted">Yok sayılan dosyalar: {result.ignored.join(', ')}</p>}
+          )}
+        </section>
+
+        <div className="actions">
+          {changesPackage && <span className="faint" style={{ marginRight: "auto", alignSelf: "center" }}>Paket değişince sohbet ve taslaklar kapanır.</span>}
+          <button type="button" className="btn ghost" onClick={() => ref.current?.close()}>Kapat</button>
+          <button type="button" className="btn primary" onClick={activate} disabled={busy}>
+            {changesPackage ? "Bu paketi kullan" : "As-of ayarını uygula"}
+          </button>
+        </div>
+
+        <section className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: "1rem", gap: "0.7rem" }}>
+          <h3 style={{ marginBottom: 0 }}>Yeni paket içe aktar</h3>
+          <div
+            className={`drop${dragOver ? " is-over" : ""}`}
+            onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={e => { e.preventDefault(); setDragOver(false); pick(e.dataTransfer.files) }}
+          >
+            <UploadCloud size={30} />
+            <p><b>CSV dosyalarını ya da tek bir .zip dosyasını buraya bırakın</b></p>
+            <p className="muted">Dosya adı önemli değil; tür başlık satırından tanınır. Tesis referansı zorunlu.</p>
+            <label className="btn file-btn">
+              Dosya seç
+              <input type="file" multiple accept=".csv,.zip" onChange={e => pick(e.target.files)} />
+            </label>
           </div>
-        )}
-      </section>
-      {error && <p className="err" role="alert">{error}</p>}
+          {files.length > 0 && (
+            <>
+              <div className="tags">{files.map(f => <span key={f.name} className="tag">{f.name} · {Math.ceil(f.size / 1024)} KB</span>)}</div>
+              <label className="field">
+                Paket adı
+                <input value={name} onChange={e => setName(e.target.value)} placeholder="ör. 27.11 sabah vardiyası" maxLength={80} />
+              </label>
+              <div className="actions">
+                <button type="button" className="btn primary" onClick={doImport} disabled={busy}><UploadCloud size={15} />{busy ? "Doğrulanıyor" : "Doğrula ve içe aktar"}</button>
+              </div>
+            </>
+          )}
+          {result && (
+            <div className={`import-result ${result.ok ? "ok" : "bad"}`} role="status">
+              <p><b>{result.ok ? `İçe aktarıldı: ${result.package?.name}. Kullanmak için yukarıdan seçip "Bu paketi kullan"a basın.` : "İçe aktarılmadı. Aşağıdaki sorunları düzeltip tekrar deneyin."}</b></p>
+              {result.errors.length > 0 && <ul>{result.errors.map(e => <li key={e} className="err">{e}</li>)}</ul>}
+              {result.warnings.length > 0 && <ul>{result.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
+              {result.ignored.length > 0 && <p className="muted">Yok sayılan dosyalar: {result.ignored.join(", ")}</p>}
+            </div>
+          )}
+        </section>
+        {error && <p className="result r-Error" role="alert">{error}</p>}
+      </div>
     </dialog>
   )
 }

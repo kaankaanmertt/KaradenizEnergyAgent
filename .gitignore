@@ -1,0 +1,25 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf
+TestResults/
+*.trx
+
+## Node / Vite
+node_modules/
+src/KaradenizEnergy.Web/wwwroot/
+src/KaradenizEnergy.Web/ClientApp/dist/
+*.tsbuildinfo
+
+## Runtime output (traces/ under docs/ are committed examples)
+/runtime/
+*.local.json
+.env
+.env.*
+!.env.example

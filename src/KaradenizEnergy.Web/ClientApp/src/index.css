@@ -284,3 +284,55 @@ dialog.case ul { margin: 0; padding-left: 1.1rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Üst bar: veri paketi ve agent modu ---------- */
+.status { display: flex; gap: 0.75rem; align-items: stretch; flex-wrap: wrap; }
+.pkg-btn, .mode > summary {
+  display: grid; gap: 0.05rem; text-align: left;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 0.35rem 0.7rem; font-size: var(--s-1); font-weight: 500; cursor: pointer;
+}
+.pkg-btn:hover, .mode > summary:hover { border-color: var(--ink); }
+.pkg-cur { font-weight: 650; }
+.mode { position: relative; }
+.mode > summary { list-style: none; }
+.mode > summary::-webkit-details-marker { display: none; }
+.mode-chip { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 650; }
+.mode-chip::before { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--mid); }
+.mode-claude .mode-chip::before { background: var(--high); }
+.mode-pop {
+  position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 10; width: min(22rem, 80vw);
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 0.7rem 0.8rem;
+  font-size: var(--s-1); display: grid; gap: 0.4rem; box-shadow: 0 6px 24px rgb(23 33 43 / 0.12);
+}
+
+/* ---------- Veri paketi diyaloğu ---------- */
+dialog.pkg { width: min(44rem, 94vw); border: 1px solid var(--rule); border-radius: 12px; padding: 1.4rem 1.6rem; color: var(--ink); }
+dialog.pkg::backdrop { background: rgb(23 33 43 / 0.45); }
+dialog.pkg h2 { font-size: var(--s1); }
+dialog.pkg section { margin-top: 1rem; font-size: var(--s-1); }
+dialog.pkg h3 { font-size: var(--s0); margin-bottom: 0.4rem; }
+.pkg-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.pkg-item {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; row-gap: 0.1rem;
+  border: 1px solid var(--rule); border-radius: 8px; padding: 0.5rem 0.7rem; cursor: pointer;
+}
+.pkg-item input { grid-row: span 3; align-self: center; }
+.pkg-item.is-selected { border-color: var(--ink); background: var(--paper); }
+.pkg-name { font-weight: 650; }
+.pkg-name em { font-style: normal; color: var(--high); font-weight: 600; }
+.pkg-missing { color: var(--mid); }
+.check { display: flex; gap: 0.5rem; align-items: flex-start; }
+.asof { display: grid; gap: 0.25rem; margin-top: 0.5rem; font-weight: 600; }
+.asof input { border: 1px solid var(--rule); border-radius: 6px; padding: 0.4rem 0.55rem; font-weight: 400; max-width: 20rem; }
+.note { font-size: var(--s-1); text-align: right; }
+.import { border-top: 1px solid var(--rule); padding-top: 1rem; }
+.drop { border: 1.5px dashed var(--rule); border-radius: 10px; padding: 1rem; display: grid; gap: 0.3rem; justify-items: start; background: var(--paper); }
+.drop.is-over { border-color: var(--plan); background: #e9effb; }
+.file-btn { position: relative; display: inline-block; margin-top: 0.3rem; padding: 0.4rem 0.8rem; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--plan); outline-offset: 2px; }
+.import-result { margin-top: 0.7rem; border-radius: 8px; padding: 0.6rem 0.8rem; }
+.import-result.ok { background: var(--high-bg); }
+.import-result.bad { background: var(--none-bg); }
+.import-result ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }

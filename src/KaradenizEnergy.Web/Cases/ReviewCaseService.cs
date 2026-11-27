@@ -55,6 +55,9 @@ public sealed class ReviewCaseService
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outboxPath))!);
     }
 
+    /// <summary>Veri paketi değişince taslaklar atılır; gönderilmiş kayıtlar (outbox) korunur.</summary>
+    public void ClearDrafts() => _drafts.Clear();
+
     public IReadOnlyList<ReviewCaseDraft> Drafts => _drafts.Values.OrderBy(d => d.CreatedAt).ToList();
 
     public ReviewCaseDraft? Get(string draftId) => _drafts.TryGetValue(draftId, out var d) ? d : null;

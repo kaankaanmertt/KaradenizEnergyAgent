@@ -23,3 +23,6 @@ src/KaradenizEnergy.Web/ClientApp/dist/
 .env
 .env.*
 !.env.example
+
+## IDE (Rider kullanıcı ayarları)
+.idea/

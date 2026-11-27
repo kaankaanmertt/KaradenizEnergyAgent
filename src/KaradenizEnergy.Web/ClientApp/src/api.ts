@@ -1,4 +1,4 @@
-import type { AgentAnswer, Dashboard, Draft, Meta, SubmitResult, TraceEvent } from './types'
+import type { AgentAnswer, Dashboard, DataPackageInfo, Draft, ImportResult, Meta, SubmitResult, TraceEvent } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok && res.status !== 409 && res.status !== 400) {
@@ -26,6 +26,26 @@ export const api = {
       body: JSON.stringify({ confirm, approvedBy, contentHash }),
     }).then(r => json<SubmitResult>(r)),
   daySummary: () => fetch('/api/report/day-summary').then(r => r.text()),
+  packages: () =>
+    fetch('/api/packages').then(r => json<{ active: string; asOfOverride: string | null; packages: DataPackageInfo[] }>(r)),
+  importPackage: async (files: File[], name: string): Promise<ImportResult> => {
+    const form = new FormData()
+    files.forEach(f => form.append('files', f, f.name))
+    form.append('name', name)
+    const r = await fetch('/api/packages/import', { method: 'POST', body: form })
+    if (r.status === 422 || r.ok) return r.json() as Promise<ImportResult>
+    const body = await r.json().catch(() => ({ error: r.statusText }))
+    return { ok: false, package: null, errors: [body.error ?? `${r.status}`], warnings: [], ignored: [] }
+  },
+  activatePackage: async (packageId: string, asOf: string | null) => {
+    const r = await fetch('/api/packages/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ packageId, asOf }),
+    })
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText)
+    return r.json() as Promise<{ active: string; asOf: string; plants: number; issues: number }>
+  },
 }
 
 const tr = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 })

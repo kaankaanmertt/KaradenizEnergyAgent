@@ -6,17 +6,16 @@ namespace KaradenizEnergy.Tests;
 
 public static class TestData
 {
-    public static string SamplePath
+    public static string SamplePath => FindSample();
+
+    /// <summary>Önce test çıktısının üst klasörlerinde, sonra bu kaynak dosyanın konumundan aranır (ayrı --artifacts-path için).</summary>
+    private static string FindSample([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
-        get
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "data", "sample")))
-                dir = dir.Parent;
-            return dir is null
-                ? throw new DirectoryNotFoundException("data/sample bulunamadı")
-                : Path.Combine(dir.FullName, "data", "sample");
-        }
+        foreach (var start in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(sourceFile) ?? "" })
+            for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+                if (Directory.Exists(Path.Combine(dir.FullName, "data", "sample")))
+                    return Path.Combine(dir.FullName, "data", "sample");
+        throw new DirectoryNotFoundException("data/sample bulunamadı");
     }
 
     private static readonly Lazy<AnalysisSnapshot> Cached = new(() => Analyze(SamplePath));

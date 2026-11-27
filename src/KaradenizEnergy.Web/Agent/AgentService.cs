@@ -23,21 +23,42 @@ public sealed class AgentService
         _trace = trace;
         _log = log;
         _offline = new RuleBasedBrain(analysis);
-        _llm = llmOverride ?? CreateLlm(options, tools, analysis);
+        (_llm, _modeReason) = llmOverride is not null
+            ? (llmOverride, "Test için verilen LLM.")
+            : CreateLlm(options, tools, analysis);
     }
+
+    private readonly string _modeReason;
+    private volatile string? _lastLlmError;
 
     public string Mode => _llm?.Mode ?? _offline.Mode;
     public TraceRecorder Trace => _trace;
 
-    private static IAgentBrain? CreateLlm(AppOptions options, ToolRegistry tools, AnalysisService analysis)
+    /// <summary>Arayüzdeki mod rozeti: hangi mod, neden, son LLM hatası.</summary>
+    public object ModeInfo => new
+    {
+        mode = _llm is null ? "offline" : "claude",
+        label = Mode,
+        reason = _modeReason,
+        lastLlmError = _lastLlmError
+    };
+
+    private static (IAgentBrain? Brain, string Reason) CreateLlm(AppOptions options, ToolRegistry tools, AnalysisService analysis)
     {
         var mode = options.Llm.Mode.ToLowerInvariant();
-        if (mode == "offline") return null;
+        if (mode == "offline")
+            return (null, "Yapılandırmada offline seçildi (--mode offline / App__Llm__Mode). Cevaplar deterministik planlayıcıdan.");
         var hasKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"))
                      || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN"));
-        if (mode == "auto" && !hasKey) return null;
-        return new ClaudeBrain(new AnthropicClient(), options.Llm, tools, analysis);
+        if (mode == "auto" && !hasKey)
+            return (null, "ANTHROPIC_API_KEY tanımlı değil; auto mod deterministik planlayıcıya düştü. Anahtarı ortam değişkeni olarak verip sunucuyu yeniden başlatın.");
+        return (new ClaudeBrain(new AnthropicClient(), options.Llm, tools, analysis),
+            mode == "claude" ? $"Claude zorunlu ({options.Llm.Model}). Hata olursa deterministik planlayıcıya geçilir."
+                             : $"API anahtarı bulundu; Claude ({options.Llm.Model}) kullanılıyor. Hata olursa deterministik planlayıcıya geçilir.");
     }
+
+    /// <summary>Veri paketi değişince tüm oturumlar kapanır: eski cevaplar eski veriye aitti.</summary>
+    public void ResetSessions() => _sessions.Clear();
 
     public AgentSession GetOrCreate(string? sessionId) =>
         _sessions.GetOrAdd(string.IsNullOrWhiteSpace(sessionId) ? NewId() : sessionId, id => new AgentSession(id));
@@ -68,6 +89,7 @@ public sealed class AgentService
                 session.LlmHistory.Clear();
                 brain = _offline;
                 turn = new TurnContext(session, _tools, _trace);
+                _lastLlmError = $"{DateTimeOffset.Now:HH:mm} {ex.GetType().Name}: {ex.Message}";
                 turn.Warnings.Add($"Claude kullanılamadı ({ex.GetType().Name}); cevap deterministik planlayıcıdan.");
                 text = await _offline.RespondAsync(turn, message, ct);
             }

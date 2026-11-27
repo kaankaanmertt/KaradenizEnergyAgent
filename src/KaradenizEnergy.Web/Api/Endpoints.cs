@@ -1,13 +1,14 @@
 using KaradenizEnergy.Web.Agent;
 using KaradenizEnergy.Web.Analytics;
 using KaradenizEnergy.Web.Cases;
+using KaradenizEnergy.Web.Data;
 using KaradenizEnergy.Web.Reporting;
 
 namespace KaradenizEnergy.Web.Api;
 
 public sealed record ChatRequest(string? SessionId, string Message);
 public sealed record DraftRequest(string Plant);
-public sealed record ReloadRequest(DateTimeOffset? AsOf);
+public sealed record ActivateRequest(string PackageId, string? AsOf);
 
 public static class Endpoints
 {
@@ -27,6 +28,8 @@ public static class Endpoints
                 plants = a.Package.Plants,
                 files = a.Package.Files,
                 llmMode = agent.Mode,
+                agentMode = agent.ModeInfo,
+                package = new { id = a.PackageId, name = a.PackageName, asOfOverride = a.AsOfOverride },
                 policy = a.Options.Policy
             });
         });
@@ -90,10 +93,45 @@ public static class Endpoints
 
         api.MapGet("/report/day-summary", (AnalysisService a) => Results.Text(DaySummaryWriter.Write(a.Snapshot), "text/markdown; charset=utf-8"));
 
-        api.MapPost("/reload", (ReloadRequest? req, AnalysisService a) =>
+        // ---- Veri paketleri: listeleme, içe aktarma, etkinleştirme (as-of dahil) ----
+        api.MapGet("/packages", (PackageService p, AnalysisService a) =>
+            Results.Ok(new { active = a.PackageId, asOfOverride = a.AsOfOverride, packages = p.List() }));
+
+        api.MapPost("/packages/import", async (HttpRequest req, PackageService p) =>
         {
-            var s = a.Reload(req?.AsOf);
-            return Results.Ok(new { asOf = s.Context.AsOf, issues = s.Issues.Count });
+            if (!req.HasFormContentType) return Results.BadRequest(new { error = "multipart/form-data bekleniyor." });
+            var form = await req.ReadFormAsync();
+            if (form.Files.Count == 0) return Results.BadRequest(new { error = "Dosya seçilmedi." });
+            var uploads = new List<ImportFile>();
+            foreach (var f in form.Files)
+            {
+                if (f.Length > PackageService.MaxTotalBytes) return Results.BadRequest(new { error = $"{f.FileName} çok büyük." });
+                using var ms = new MemoryStream();
+                await f.CopyToAsync(ms);
+                uploads.Add(new ImportFile(Path.GetFileName(f.FileName), ms.ToArray()));
+            }
+            var result = p.Import(form["name"].FirstOrDefault(), uploads);
+            return result.Ok ? Results.Ok(result) : Results.UnprocessableEntity(result);
+        }).DisableAntiforgery();
+
+        api.MapPost("/packages/activate", (ActivateRequest req, PackageService p, AnalysisService a, AgentService agent, ReviewCaseService cases, TraceRecorder trace) =>
+        {
+            var pkg = p.Find(req.PackageId);
+            if (pkg is null) return Results.NotFound(new { error = $"Paket bulunamadı: {req.PackageId}" });
+            DateTimeOffset? asOf = null;
+            if (!string.IsNullOrWhiteSpace(req.AsOf))
+            {
+                if (!DateTimeOffset.TryParse(req.AsOf, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t))
+                    return Results.BadRequest(new { error = $"As-of okunamadı: {req.AsOf}" });
+                asOf = t;
+            }
+            var changed = pkg.Id != a.PackageId;
+            var s = a.Activate(pkg.Id, pkg.Name, pkg.Path, asOf);
+            agent.ResetSessions();
+            if (changed) cases.ClearDrafts();
+            trace.Record("packages", 0, "package_activate", args: new { pkg.Id, pkg.Name, asOf },
+                summary: $"{pkg.Name}: {s.Context.Package.Plants.Count} tesis, {s.Issues.Count} veri sorunu, as-of {s.Context.AsOf:yyyy-MM-dd HH:mm zzz}");
+            return Results.Ok(new { active = pkg.Id, asOf = s.Context.AsOf, plants = s.Context.Package.Plants.Count, issues = s.Issues.Count });
         });
     }
 }

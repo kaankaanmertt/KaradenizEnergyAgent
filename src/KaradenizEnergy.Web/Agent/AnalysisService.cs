@@ -28,24 +28,45 @@ public sealed class LlmOptions
 /// <summary>Veri paketini yükler ve deterministik analiz sonucunu tutar. Thread-safe, salt-okunur.</summary>
 public sealed class AnalysisService
 {
+    /// <summary>Etkin paket ve analiz sonucu tek nesnede tutulur; geçiş atomiktir (yarım durum görülmez).</summary>
+    private sealed record State(string PackageId, string PackageName, DataPackage Package, AnalysisSnapshot Snapshot, DateTimeOffset? AsOfOverride);
+
     private readonly AppOptions _options;
-    private volatile AnalysisSnapshot _snapshot;
+    private readonly object _switchLock = new();
+    private volatile State _state;
 
     public AnalysisService(AppOptions options)
     {
         _options = options;
-        Package = DataPackageLoader.Load(options.DataPath);
-        _snapshot = AnalysisEngine.Run(Package, options.Policy, options.AsOf);
+        var pkg = DataPackageLoader.Load(options.DataPath);
+        _state = new State(PackageService.ConfiguredId, Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.DataPath))),
+            pkg, AnalysisEngine.Run(pkg, options.Policy, options.AsOf), options.AsOf);
     }
 
-    public DataPackage Package { get; private set; }
-    public AnalysisSnapshot Snapshot => _snapshot;
+    public DataPackage Package => _state.Package;
+    public AnalysisSnapshot Snapshot => _state.Snapshot;
     public AppOptions Options => _options;
+    public string PackageId => _state.PackageId;
+    public string PackageName => _state.PackageName;
+    /// <summary>Kullanıcının seçtiği as-of; null ise paketin varsayılanı (telemetrinin en son ulaştığı an).</summary>
+    public DateTimeOffset? AsOfOverride => _state.AsOfOverride;
 
+    /// <summary>Aynı paketi yeniden okur; as-of verilmezse mevcut seçim korunur.</summary>
     public AnalysisSnapshot Reload(DateTimeOffset? asOf = null)
     {
-        Package = DataPackageLoader.Load(_options.DataPath);
-        _snapshot = AnalysisEngine.Run(Package, _options.Policy, asOf ?? _options.AsOf);
-        return _snapshot;
+        var s = _state;
+        return Activate(s.PackageId, s.PackageName, s.Package.DataPath, asOf ?? s.AsOfOverride);
+    }
+
+    /// <summary>Başka bir paketi ve/veya as-of anını etkinleştirir. Klasör okunamazsa mevcut durum korunur.</summary>
+    public AnalysisSnapshot Activate(string packageId, string packageName, string path, DateTimeOffset? asOf)
+    {
+        lock (_switchLock)
+        {
+            var pkg = DataPackageLoader.Load(path);
+            var snap = AnalysisEngine.Run(pkg, _options.Policy, asOf);
+            _state = new State(packageId, packageName, pkg, snap, asOf);
+            return snap;
+        }
     }
 }

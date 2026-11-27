@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, confidenceLabel, fmt, hm, signed } from './api'
 import type { Dashboard, Draft, Meta } from './types'
 import { FleetRibbon, HourDetail } from './components/FleetRibbon'
 import { ChatPanel } from './components/ChatPanel'
 import { EventsPanel, IssuesPanel, PlantsPanel, ReviewsPanel, SummaryPanel, TracePanel } from './components/Panels'
 import { CaseDialog } from './components/CaseDialog'
+import { PackageDialog } from './components/PackageDialog'
 
 const tabs = [
   { id: 'plants', label: 'Tesisler' },
@@ -26,15 +27,42 @@ export default function App() {
   const [traceKey, setTraceKey] = useState(0)
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [openDraft, setOpenDraft] = useState<Draft | null>(null)
+  const [pkgOpen, setPkgOpen] = useState(false)
+  const [chatKey, setChatKey] = useState(0)
 
   const refreshCases = useCallback(() => api.cases().then(c => setDrafts(c.drafts)), [])
 
-  useEffect(() => {
+  const loadAll = useCallback(() => {
     Promise.all([api.meta(), api.dashboard()])
-      .then(([m, d]) => { setMeta(m); setDash(d) })
+      .then(([m, d]) => { setMeta(m); setDash(d); setError(null) })
       .catch(e => setError((e as Error).message))
     void refreshCases()
   }, [refreshCases])
+
+  useEffect(() => { loadAll() }, [loadAll])
+
+  // Agent modu açıklaması: dışarı tıklayınca ya da Escape ile kapanır.
+  const modeRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const close = (e: Event) => {
+      const d = modeRef.current
+      if (!d?.open) return
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !d.contains(e.target as Node)) d.open = false
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
+  }, [])
+
+  // Paket ya da as-of değişince: veriyi yeniden yükle, sohbeti ve seçimleri sıfırla (eski cevaplar eski veriye aitti).
+  function onPackageActivated() {
+    setSessionId(undefined)
+    setChatKey(k => k + 1)
+    setHour(null)
+    setOpenDraft(null)
+    setTraceKey(k => k + 1)
+    loadAll()
+  }
 
   if (error) return <main className="fatal"><h1>Veri yüklenemedi</h1><p>{error}</p><p>Sunucuyu <code>--data</code> ile geçerli bir veri klasörüyle başlatın.</p></main>
   if (!dash || !meta) return <main className="loading">Veri paketi analiz ediliyor…</main>
@@ -58,10 +86,26 @@ export default function App() {
           <h1>Filo Üretim Masası</h1>
           <p>{new Date(dash.window.from).toLocaleDateString('tr-TR')} · {hm(dash.window.from)}–{hm(dash.window.to)} (UTC+{meta.reportingOffset}) · veri as-of {hm(dash.asOf)}</p>
         </div>
-        <dl className="status">
-          <div><dt>Agent</dt><dd>{meta.llmMode}</dd></div>
-          <div><dt>Kaynak dosya</dt><dd>{meta.files.filter(f => f.present).length}/{meta.files.length}</dd></div>
-        </dl>
+        <div className="status">
+          <button type="button" className="pkg-btn" onClick={() => setPkgOpen(true)} title={meta.dataPath}>
+            <span className="muted">Veri paketi</span>
+            <span className="pkg-cur">
+              {meta.package.name} · {meta.files.filter(f => f.present).length}/{meta.files.length} kaynak
+              {meta.package.asOfOverride ? ` · as-of ${hm(meta.package.asOfOverride)}` : ''}
+            </span>
+          </button>
+          <details ref={modeRef} className={`mode mode-${meta.agentMode.mode}`}>
+            <summary>
+              <span className="muted">Agent</span>
+              <span className="mode-chip">{meta.agentMode.mode === 'claude' ? meta.agentMode.label : 'Offline planlayıcı'}</span>
+            </summary>
+            <div className="mode-pop">
+              <p>{meta.agentMode.reason}</p>
+              {meta.agentMode.lastLlmError && <p className="err">Son LLM hatası: {meta.agentMode.lastLlmError}</p>}
+              <p className="muted">İki modda da sayılar aynı deterministik araçlardan gelir.</p>
+            </div>
+          </details>
+        </div>
       </header>
 
       <main className="layout">
@@ -109,11 +153,22 @@ export default function App() {
         </div>
 
         <ChatPanel
+          key={chatKey}
           sessionId={sessionId}
           onSession={id => { setSessionId(id); setTraceKey(k => k + 1); void refreshCases() }}
           onDraft={d => setOpenDraft(d)}
         />
       </main>
+
+      {pkgOpen && (
+        <PackageDialog
+          activeId={meta.package.id}
+          currentAsOf={dash.asOf}
+          asOfOverride={meta.package.asOfOverride}
+          onClose={() => setPkgOpen(false)}
+          onActivated={onPackageActivated}
+        />
+      )}
 
       {openDraft && (
         <CaseDialog

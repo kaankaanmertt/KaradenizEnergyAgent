@@ -48,8 +48,18 @@ export interface Dashboard {
   events: EventAssessment[]; unexplained: { plant: string; code: string; description: string }[]; reviews: ReviewCandidate[]
 }
 
+export interface AgentMode { mode: 'offline' | 'claude'; label: string; reason: string; lastLlmError: string | null }
+
+export interface PackageFile { source: string; fileName: string; originalName: string; rows: number; sha256: string }
+export interface DataPackageInfo {
+  id: string; name: string; path: string; origin: string; createdAt: string; files: PackageFile[]; warnings: string[]
+}
+export interface ImportResult { ok: boolean; package: DataPackageInfo | null; errors: string[]; warnings: string[]; ignored: string[] }
+
 export interface Meta {
   dataPath: string; asOf: string; reportingOffset: string; llmMode: string
+  agentMode: AgentMode
+  package: { id: string; name: string; asOfOverride: string | null }
   plants: { id: string; bCode: string; capacityMw: number }[]
   files: { source: string; fileName: string; present: boolean; rowCount: number; sha256: string | null }[]
 }

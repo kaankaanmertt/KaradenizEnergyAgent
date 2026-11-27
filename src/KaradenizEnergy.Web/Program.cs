@@ -3,6 +3,7 @@ using KaradenizEnergy.Web;
 using KaradenizEnergy.Web.Agent;
 using KaradenizEnergy.Web.Api;
 using KaradenizEnergy.Web.Cases;
+using KaradenizEnergy.Web.Data;
 
 // Komut satırı modu: dotnet run -- ask|report|demo --data <klasör> ...
 if (args.Length > 0 && Cli.Verbs.Contains(args[0]))
@@ -32,6 +33,7 @@ if (!Directory.Exists(opts.DataPath))
 
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton<AnalysisService>();
+builder.Services.AddSingleton(_ => new PackageService(opts.DataPath, opts.RuntimePath));
 builder.Services.AddSingleton(_ => new ReviewCaseService(Path.Combine(opts.RuntimePath, "outbox.json")));
 builder.Services.AddSingleton(_ => new TraceRecorder(Path.Combine(opts.RuntimePath, "traces")));
 builder.Services.AddSingleton<ToolRegistry>();

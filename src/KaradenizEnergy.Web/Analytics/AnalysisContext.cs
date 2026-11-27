@@ -56,6 +56,8 @@ public sealed class AnalysisContext
         Hours = hours;
     }
 
+    public string UtcLabel => $"UTC{(ReportingOffset < TimeSpan.Zero ? "-" : "+")}{ReportingOffset:hh\\:mm}";
+
     public DateTimeOffset Local(DateTimeOffset t) => t.ToOffset(ReportingOffset);
 
     public string Hm(DateTimeOffset t) => Local(t).ToString("HH:mm");

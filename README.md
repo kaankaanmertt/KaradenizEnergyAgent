@@ -2,7 +2,7 @@
 
 Enerji üretim filosu için çalışan bir Agentic AI prototipi. Operasyon yöneticisinin "Bugün filoda ne oluyor, hedefe göre neredeyiz, nereye bakmalıyım?" sorusunu cevaplar. Raporlama ekibinin "bu sayı savunulabilir mi?" sorusunu da aynı sistemle karşılar.
 
-## Problem (kendi cümlelerimle)
+## Problem 
 Aynı üretimi dört farklı sistem farklı biçimde anlatıyor:
 - **Telemetri:** 15 dakikalık MW.
 - **Merkezi rapor:** saatlik kW, UTC, aralık sonu.
@@ -11,7 +11,7 @@ Aynı üretimi dört farklı sistem farklı biçimde anlatıyor:
 
 Hiçbiri tek başına güvenilir değil. Örnek pakette her birinin kendi hatası var: geç düzeltme, tekrar kayıt, iletim boşluğu, birim hatası, çelişen saatlik değer, sayaç değişimi, bilinmeyen tesis kodu. Olay kayıtlarından biri ölçümle çelişiyor, bir diğeri otomatik araçlara talimat vermeye çalışıyor.
 
-Sorun sayıyı hesaplamak değil. Asıl sorun, **hangi sayının hangi kanıtla ne kadar güvenilir olduğunu** söylemek ve gerekirse **sayı vermeyi reddetmek**. Önceki otomatik analiz bunu yapamadığı için 10 iddianın 7'sinde yanılmış (`docs/review.md`).
+Sorun sayıyı hesaplamak değil. Asıl sorun, **hangi sayının hangi kanıtla ne kadar güvenilir olduğunu** söylemek ve gerekirse **sayı vermeyi reddetmek**. Önceki otomatik analiz bunu yapamadığı için 10 iddianın 7'sinde yanılmış.
 
 ## Mimari
 ```
@@ -117,7 +117,7 @@ dotnet test
 
 Tüm case soruları ve testler bu modla çalışır.
 
-**İsteğe bağlı Claude modu.** Aynı araçları Claude da kullanabilir. `ANTHROPIC_API_KEY` ortam değişkeni verilip `--mode auto` ya da `--mode claude` ile başlatılır; anahtar repoda tutulmaz.
+**İsteğe bağlı Claude modu.** Aynı araçları Claude da kullanabilir. `ANTHROPIC_API_KEY` ortam değişkeni verilip `--mode auto` ya da `--mode claude` ile başlatılır; anahtarı repoda tutmadım.
 - Uygulama resmi `Anthropic` .NET SDK'sını kullanır (Messages API, araç döngüsü uygulamada).
 - Ayarlar: `effort: medium`, sistem istemi önbelleği açık, model reddi için sunucu tarafı yedek model açık.
 - LLM hata verirse deterministik agent'a geçilir.
@@ -190,24 +190,3 @@ Ayrıntı: `docs/policy.md`.
   - Birden fazla olay aynı pencerede üst üste binerse.
 
   Bu durumlarda sonuç "test edilemedi" ya da yanlış "desteklenmiyor" olabilir. Bu yüzden sonuç *kanıt*tır, *hüküm* değildir.
-
-### Ek göstergeler (raporlama ekibi için)
-- **Kaynak güvenilirlik karnesi:** her kaynağın tesis-saatlerin yüzde kaçında uzlaştırılmış değere uyduğunu gösterir; çelişen, dışlanan ve eksik kalan saatler de ayrılır. Örnek pakette sonuçlar: E %100, A %90 (4 kısmi saat), B %85 (1 çelişki, 4 birim hatası).
-  - *Hangi kararı iyileştirir:* hangi beslemenin düzeltilmesi gerektiği ve tek kaynakla rapor verilip verilemeyeceği.
-  - *Ne zaman yanıltır:* kaynaklar ortak bir hata zincirini paylaşıyorsa.
-- **As-of revizyon farkı:** "09:10'da ne biliyorduk, şimdi ne biliyoruz?" sorusunu cevaplar. Daha önce raporlanmış hangi tesis-saat sayısının geç düzeltme ya da sonradan gelen kayıtla değiştiğini listeler. Örnekte tek değişiklik var: P05 07–08 saatinin güveni Orta'dan Yüksek'e çıktı.
-  - *Hangi kararı iyileştirir:* gönderilmiş bir raporun yeniden ifade edilmesi gerekip gerekmediği.
-- **Tesis sıralaması ve karşılaştırma:** sapma (MWh ve %) ile veri sorunları birlikte gösterilir.
-
-### Arayüz
-Koyu (varsayılan) ve açık tema var. Bölümler:
-- **Genel bakış:**
-  - KPI kartları (plan halkası, sapma, duruş, güven).
-  - Güven renkli saatlik grafik: plan çizgisi, sapma rozetleri, A/B/E kaynak noktaları, kaynak bazlı ipucu.
-  - "Nereye bakmalı" listesi: tıklanınca agent'a soru gider.
-  - Mini grafikli tesis kartları.
-- **Diğer görünümler:** tesisler, inceleme kayıtları (onay diyaloğu), veri kalitesi (kaynak karnesi + filtreli sorunlar), olay ↔ ölçüm, zaman çizelgeli trace, gün özeti (indirilebilir).
-- **Agent paneli:** sağda genişletilebilir çekmece; öneri soruları, araç izi, sayı kanıt tablosu.
-
-## Teslim dosyaları
-`docs/first-look.md` (ilk commit, değiştirilmedi) · `docs/first-look-duzeltmeler.md` · `docs/policy.md` · `docs/review.md` · `docs/design.md` · `docs/ai-usage.md` · `docs/test-senaryolari.md` · `docs/gun-ozeti.md` (sistem çıktısı) · `docs/ornek-calistirma/` (örnek transcript + `trace.jsonl`).

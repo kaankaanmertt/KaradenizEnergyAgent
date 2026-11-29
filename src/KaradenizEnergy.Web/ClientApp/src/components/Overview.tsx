@@ -1,60 +1,65 @@
-import { Activity, AlertTriangle, Gauge, ShieldCheck, Zap } from 'lucide-react'
-import { confidenceLabel, fmt, hm, signed } from '../api'
-import type { Dashboard, PlantHour, ReviewCandidate } from '../types'
+import { ChevronRight } from 'lucide-react'
+import { confidenceLabel, fmt, hm, nextHour, priorityLabel, signed } from '../api'
+import type { Dashboard, ReviewCandidate } from '../types'
 import { HourDetail, HourlyChart } from './HourlyChart'
 
-function Ring({ pct, size = 96 }: { pct: number; size?: number }) {
-  const r = size / 2 - 8, c = 2 * Math.PI * r, p = Math.max(0, Math.min(pct, 100))
+/** Günün durumunu düz cümlelerle anlatır; cümlelerin hepsi panodaki deterministik verilerden üretilir. */
+export function DaySummary({ d }: { d: Dashboard }) {
+  const t = d.total
+  const pct = t.energyMwh != null && t.planMwh ? (t.energyMwh / t.planMwh) * 100 : null
+  const worst = [...d.plantTotals].filter(p => (p.deviationMwh ?? 0) < 0).sort((a, b) => (a.deviationMwh ?? 0) - (b.deviationMwh ?? 0))[0]
+  const unplanned = d.stoppages.filter(s => s.kind === 'UnplannedStop')
+  const planned = d.stoppages.filter(s => s.kind === 'PlannedStop')
+  const urgent = d.reviews.filter(r => r.priority === 'P1').map(r => r.plant)
+  const unsure = d.fleetHours.filter(h => h.confidence !== 'High')
+
+  const lines: string[] = []
+  if (pct != null) lines.push(`Planın %${fmt(pct, 1)}'i üretildi: ${fmt(t.energyMwh, 1)} MWh (plan ${fmt(t.planMwh, 1)} MWh, fark ${signed(t.deviationMwh)} MWh).`)
+  else lines.push('Kaynaklar bazı saatlerde uyuşmadığı için günün toplamı kesin olarak hesaplanamıyor.')
+  if (worst) lines.push(`En büyük açık ${worst.scope} tesisinde: ${signed(worst.deviationMwh)} MWh.`)
+  lines.push(unplanned.length === 0
+    ? `Plansız duruş yok.${planned.length ? ` ${planned.map(s => `${s.plant} ${hm(s.from)}–${hm(s.to)}`).join(', ')} arası planlı bakımda.` : ''}`
+    : `Plansız duruş: ${unplanned.map(s => `${s.plant} ${hm(s.from)}–${hm(s.to)}`).join(', ')}.`)
+  if (unsure.length) lines.push(`${unsure.map(h => `${hm(h.hour)}–${nextHour(h.hour)}`).join(', ')} saatinde kaynaklar tam uyuşmuyor; bu saatin değeri daha az güvenilir.`)
+  if (urgent.length) lines.push(`Acil incelenmesi gereken: ${urgent.join(', ')}.`)
+
   return (
-    <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-      <defs>
-        <linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--high)" /><stop offset="100%" stopColor="var(--plan)" />
-        </linearGradient>
-      </defs>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth={9} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#ringG)" strokeWidth={9} strokeLinecap="round"
-        strokeDasharray={`${(c * p) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      <text x="50%" y="50%" dy="0.35em" textAnchor="middle" fill="var(--text)" fontSize="19" fontWeight="800">%{fmt(p, 1)}</text>
-    </svg>
+    <section className="card summary" aria-label="Bugünün özeti">
+      <h2>Bugünün özeti</h2>
+      <ul>{lines.map(l => <li key={l}>{l}</li>)}</ul>
+    </section>
   )
 }
 
 export function Kpis({ d }: { d: Dashboard }) {
   const t = d.total
-  const pct = t.energyMwh != null && t.planMwh ? (t.energyMwh / t.planMwh) * 100 : 0
-  const devPct = t.deviationMwh != null && t.planMwh ? (t.deviationMwh / t.planMwh) * 100 : null
-  const realStops = d.stoppages.filter(s => s.kind !== 'DataGapNotStop')
-  const unplanned = realStops.filter(s => s.kind === 'UnplannedStop').length
-  const gaps = d.stoppages.filter(s => s.kind === 'DataGapNotStop').length
+  const pct = t.energyMwh != null && t.planMwh ? (t.energyMwh / t.planMwh) * 100 : null
+  const unplanned = d.stoppages.filter(s => s.kind === 'UnplannedStop').length
+  const planned = d.stoppages.filter(s => s.kind === 'PlannedStop').length
   const high = d.plantHours.filter(p => p.confidence === 'High').length
   const trustPct = d.plantHours.length ? (high / d.plantHours.length) * 100 : 0
-  const critical = d.issues.filter(i => i.severity === 'Critical').length
 
   return (
     <section className="kpis" aria-label="Gün durumu">
-      <article className="card kpi hero">
-        <Ring pct={pct} />
-        <span className="label"><Zap size={15} /> Net üretim / plan</span>
+      <article className="card kpi">
+        <span className="label">Üretilen enerji</span>
         <span className="value">{fmt(t.energyMwh, 1)}<small>MWh</small></span>
-        <span className="foot">Plan {fmt(t.planMwh, 1)} MWh · güven <span className={`chip conf-${t.confidence}`}>{confidenceLabel[t.confidence]}</span></span>
-        <i className="glow" style={{ background: 'var(--high)' }} />
+        <span className="foot">Planın %{fmt(pct, 1)}'i · plan {fmt(t.planMwh, 0)} MWh</span>
       </article>
       <article className={`card kpi ${(t.deviationMwh ?? 0) < 0 ? 'tone-bad' : 'tone-ok'}`}>
-        <span className="label"><Activity size={15} /> Plan sapması</span>
+        <span className="label">Plana göre fark</span>
         <span className="value">{signed(t.deviationMwh)}<small>MWh</small></span>
-        <span className="foot">{signed(devPct == null ? null : Math.round(devPct * 10) / 10)} % · {t.hoursIncluded}/{t.hoursExpected} saat kapandı</span>
-        <i className="glow" style={{ background: 'var(--bad)' }} />
+        <span className="foot">{t.hoursIncluded}/{t.hoursExpected} saat hesaba katıldı</span>
       </article>
       <article className={`card kpi ${unplanned ? 'tone-bad' : 'tone-ok'}`}>
-        <span className="label"><Gauge size={15} /> Duruşlar</span>
-        <span className="value">{unplanned}<small>plansız</small></span>
-        <span className="foot">{realStops.length - unplanned} planlı · {gaps} veri kesintisi (duruş değil)</span>
+        <span className="label">Plansız duruş</span>
+        <span className="value">{unplanned}</span>
+        <span className="foot">{planned} planlı bakım</span>
       </article>
       <article className={`card kpi ${trustPct >= 90 ? 'tone-ok' : 'tone-warn'}`}>
-        <span className="label"><ShieldCheck size={15} /> Yüksek güvenli tesis-saat</span>
+        <span className="label">Güvenilir veri</span>
         <span className="value">%{fmt(trustPct, 0)}</span>
-        <span className="foot"><AlertTriangle size={12} style={{ verticalAlign: '-1px' }} /> {critical} kritik veri sorunu</span>
+        <span className="foot">Kaynakların uyuştuğu tesis-saat oranı</span>
       </article>
     </section>
   )
@@ -65,10 +70,10 @@ export function FleetChartCard({ d, hour, setHour }: { d: Dashboard; hour: strin
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Saatlik net üretim ve plan</h2>
-        <p>Bir saate tıklayın: tesis ve kaynak dökümü açılır.</p>
+        <h2>Saatlik üretim ve plan</h2>
+        <p>Ayrıntı için bir saate tıklayın</p>
       </div>
-      <HourlyChart hours={d.fleetHours} plantHours={d.plantHours} selected={hour} onSelect={setHour} />
+      <HourlyChart hours={d.fleetHours} selected={hour} onSelect={setHour} />
       {sel && <HourDetail hour={sel} plantHours={d.plantHours} />}
     </section>
   )
@@ -77,14 +82,15 @@ export function FleetChartCard({ d, hour, setHour }: { d: Dashboard; hour: strin
 export function PriorityCard({ reviews, onOpen }: { reviews: ReviewCandidate[]; onOpen: (plant: string) => void }) {
   return (
     <section className="card">
-      <div className="card-head"><h2>Nereye bakmalı</h2><p>Deterministik öncelik puanı</p></div>
+      <div className="card-head"><h2>Önce nereye bakmalı?</h2></div>
       <ol className="prio">
         {reviews.slice(0, 6).map(r => (
-          <li key={r.plant} onClick={() => onOpen(r.plant)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') onOpen(r.plant) }}>
-            <span className={`rank p-${r.priority}`}>{r.priority}</span>
-            <span className="t">{r.plant} <span className="faint" style={{ fontWeight: 600 }}>· {r.category}</span></span>
-            <span className="score">{fmt(r.score, 0)}</span>
-            <span className="s">{(r.measured[0] ?? r.unknowns[0] ?? '').slice(0, 120)}{(r.measured[0] ?? r.unknowns[0] ?? '').length > 120 ? '…' : ''}</span>
+          <li key={r.plant}>
+            <button onClick={() => onOpen(r.plant)} title="Agent'a sor">
+              <span className={`rank p-${r.priority}`}>{priorityLabel[r.priority] ?? r.priority}</span>
+              <span className="t">{r.plant}<span className="faint"> · {r.category}</span></span>
+              <ChevronRight size={16} className="faint" />
+            </button>
           </li>
         ))}
       </ol>
@@ -92,53 +98,27 @@ export function PriorityCard({ reviews, onOpen }: { reviews: ReviewCandidate[]; 
   )
 }
 
-function Sparkline({ hours }: { hours: PlantHour[] }) {
-  const W = 220, H = 44, pad = 4
-  const vals = hours.flatMap(h => [h.valueMw ?? 0, h.targetMw ?? 0])
-  const max = Math.max(...vals, 1), min = Math.min(...vals, 0)
-  const x = (i: number) => pad + (i / Math.max(hours.length - 1, 1)) * (W - 2 * pad)
-  const y = (v: number) => H - pad - ((v - min) / (max - min || 1)) * (H - 2 * pad)
-  const line = (sel: (h: PlantHour) => number | null) =>
-    hours.map((h, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(sel(h) ?? 0)}`).join(' ')
-  const color = (hours.some(h => (h.deviationMw ?? 0) < -0.6) ? 'var(--bad)' : 'var(--high)')
-  return (
-    <svg className="spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-      <path className="t" d={line(h => h.targetMw)} />
-      <path className="v" d={line(h => h.valueMw)} stroke={color} />
-    </svg>
-  )
-}
-
 export function PlantGrid({ d, onPick }: { d: Dashboard; onPick: (plant: string) => void }) {
   return (
     <section className="plants" aria-label="Tesisler">
       {d.plantTotals.map(p => {
-        const hours = d.plantHours.filter(h => h.plant === p.scope)
         const stop = d.stoppages.find(s => s.plant === p.scope && s.kind !== 'DataGapNotStop')
-        const gap = d.stoppages.find(s => s.plant === p.scope && s.kind === 'DataGapNotStop')
-        const crit = d.issues.filter(i => i.plant === p.scope && i.severity === 'Critical')
         const review = d.reviews.find(r => r.plant === p.scope)
-        const contradicted = d.events.some(e => e.plant === p.scope && (e.verdict === 'Contradicted' || e.verdict === 'UntrustedInstruction'))
+        const status = stop
+          ? `${stop.kind === 'PlannedStop' ? 'Planlı bakım' : 'Plansız duruş'} ${hm(stop.from)}–${hm(stop.to)}`
+          : review ? review.category : 'Sorun yok'
         return (
           <button key={p.scope} className="card plant" onClick={() => onPick(p.scope)}>
             <div className="plant-head">
               <b>{p.scope}</b>
-              <span className={`chip conf-${p.confidence}`}>{confidenceLabel[p.confidence]}</span>
+              {review && <span className={`rank p-${review.priority}`}>{priorityLabel[review.priority]}</span>}
             </div>
             <div className="big">{fmt(p.energyMwh, 1)}<small>MWh</small></div>
             <div className="meta">
               <span>Plan {fmt(p.planMwh, 0)}</span>
-              <span className={(p.deviationMwh ?? 0) < 0 ? 'neg' : 'pos'}><b>{signed(p.deviationMwh)}</b></span>
+              <b className={(p.deviationMwh ?? 0) < 0 ? 'neg' : 'pos'}>{signed(p.deviationMwh)}</b>
             </div>
-            <Sparkline hours={hours} />
-            <div className="tags">
-              {review && <span className={`tag ${review.priority === 'P1' ? 'bad' : review.priority === 'P2' ? 'warn' : ''}`}>{review.priority}</span>}
-              {stop && <span className="tag plan">{stop.kind === 'PlannedStop' ? 'Planlı duruş' : 'Plansız duruş'} {hm(stop.from)}</span>}
-              {gap && <span className="tag warn">Veri kesintisi {hm(gap.from)}</span>}
-              {crit.length > 0 && <span className="tag bad">{crit.length} kritik</span>}
-              {contradicted && <span className="tag bad">Olay çelişiyor</span>}
-              {!review && !stop && !gap && crit.length === 0 && <span className="tag ok">Sorun yok</span>}
-            </div>
+            <div className="status faint">{status} · güven {confidenceLabel[p.confidence].toLowerCase()}</div>
           </button>
         )
       })}

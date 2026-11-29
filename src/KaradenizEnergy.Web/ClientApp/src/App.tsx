@@ -1,27 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Bot, ClipboardList, Database, Factory, FileText, LayoutDashboard, Moon, ScrollText, ShieldCheck, Sun, Waypoints, Zap,
+  Bot, ClipboardList, Database, Factory, FileText, LayoutDashboard, ListTree, Moon, ShieldCheck, Sun, Zap,
 } from 'lucide-react'
 import { api, hm } from './api'
 import type { Dashboard, Draft, Meta } from './types'
-import { FleetChartCard, Kpis, PlantGrid, PriorityCard } from './components/Overview'
+import { DaySummary, FleetChartCard, Kpis, PlantGrid, PriorityCard } from './components/Overview'
 import { ChatPanel } from './components/ChatPanel'
-import { EventsView, PlantsView, QualityView, ReviewsView, SummaryView, TraceView } from './components/Panels'
+import { PlantsView, QualityView, ReviewsView, SummaryView, TraceView } from './components/Panels'
 import { CaseDialog } from './components/CaseDialog'
 import { PackageDialog } from './components/PackageDialog'
 
 const views = [
-  { id: 'overview', label: 'Genel bakış', icon: LayoutDashboard },
-  { id: 'plants', label: 'Tesisler', icon: Factory },
-  { id: 'reviews', label: 'İnceleme kayıtları', icon: ClipboardList },
-  { id: 'quality', label: 'Veri kalitesi', icon: ShieldCheck },
-  { id: 'events', label: 'Olay ↔ ölçüm', icon: ScrollText },
-  { id: 'trace', label: 'Trace', icon: Waypoints },
-  { id: 'summary', label: 'Gün özeti', icon: FileText },
+  { id: 'overview', label: 'Özet', title: 'Filo bugün nasıl?', icon: LayoutDashboard },
+  { id: 'plants', label: 'Tesisler', title: 'Tesisler', icon: Factory },
+  { id: 'reviews', label: 'İncelemeler', title: 'İnceleme kayıtları', icon: ClipboardList },
+  { id: 'quality', label: 'Veri ve olaylar', title: 'Veri ve olaylar', icon: ShieldCheck },
+  { id: 'trace', label: 'Agent adımları', title: 'Agent adımları', icon: ListTree },
+  { id: 'summary', label: 'Gün raporu', title: 'Gün raporu', icon: FileText },
 ] as const
 type ViewId = (typeof views)[number]['id']
-
-const wide = () => window.matchMedia('(min-width: 1181px)').matches
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
@@ -36,7 +33,7 @@ export default function App() {
   const [openDraft, setOpenDraft] = useState<Draft | null>(null)
   const [pkgOpen, setPkgOpen] = useState(false)
   const [chatKey, setChatKey] = useState(0)
-  const [agentOpen, setAgentOpen] = useState(wide())
+  const [agentOpen, setAgentOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('theme') as 'dark' | 'light') ?? 'dark')
@@ -76,40 +73,35 @@ export default function App() {
   function askAgent(q: string) { setAgentOpen(true); setPending(q) }
 
   if (error) return <main className="fatal"><h1>Veri yüklenemedi</h1><p className="muted">{error}</p><p>Sunucuyu <code>--data</code> ile geçerli bir veri klasörüyle başlatın.</p></main>
-  if (!dash || !meta) return <main className="loading"><div><div className="spin" />Veri paketi analiz ediliyor…</div></main>
+  if (!dash || !meta) return <main className="loading"><div><div className="spin" />Veriler hesaplanıyor…</div></main>
 
-  const issuesHot = dash.issues.filter(i => i.severity === 'Critical').length
-  const eventsHot = dash.events.filter(e => e.verdict === 'Contradicted' || e.verdict === 'UntrustedInstruction').length
-  const badges: Partial<Record<ViewId, { n: number; hot?: boolean }>> = {
-    reviews: { n: dash.reviews.length, hot: dash.reviews.some(r => r.priority === 'P1') },
-    quality: { n: dash.issues.length, hot: issuesHot > 0 },
-    events: { n: dash.events.length, hot: eventsHot > 0 },
-  }
+  const urgent = dash.reviews.filter(r => r.priority === 'P1').length
   const modeLabel = meta.agentMode.mode === 'claude' ? meta.agentMode.label : 'Deterministik agent'
+  const current = views.find(v => v.id === view)!
 
   return (
     <div className="shell">
       <nav className="side" aria-label="Ana gezinme">
         <div className="logo">
           <span className="logo-mark"><Zap size={18} /></span>
-          <div><b>Filo Masası</b><span>Üretim zekâsı</span></div>
+          <div><b>Filo Masası</b><span>Enerji üretim takibi</span></div>
         </div>
         <div className="nav">
           {views.map(v => (
             <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => setView(v.id)} title={v.label}>
               <v.icon size={18} /><span className="label">{v.label}</span>
-              {badges[v.id] && <span className={`badge${badges[v.id]!.hot ? ' hot' : ''}`}>{badges[v.id]!.n}</span>}
+              {v.id === 'reviews' && urgent > 0 && <span className="badge hot" title={`${urgent} acil`}>{urgent}</span>}
             </button>
           ))}
         </div>
         <div className="side-foot">
           <button className="side-card" onClick={() => setPkgOpen(true)} title={meta.dataPath}>
             <span className="k"><Database size={13} /><span>Veri paketi</span></span>
-            <span className="v"><span className="txt">{meta.package.name} · {meta.files.filter(f => f.present).length}/{meta.files.length}</span></span>
+            <span className="v"><span className="txt">{meta.package.name} · {meta.files.filter(f => f.present).length}/{meta.files.length} dosya</span></span>
           </button>
           <div className={`rel mode-${meta.agentMode.mode}`} ref={modeRef}>
             <button className="side-card" onClick={() => setModeOpen(o => !o)} aria-expanded={modeOpen}>
-              <span className="k"><Bot size={13} /><span>Agent modu</span></span>
+              <span className="k"><Bot size={13} /><span>Agent</span></span>
               <span className="v"><i className="dot-live" /><span className="txt">{modeLabel}</span></span>
             </button>
             {modeOpen && (
@@ -117,7 +109,7 @@ export default function App() {
                 <b>{modeLabel}</b>
                 <p className="muted">{meta.agentMode.reason}</p>
                 {meta.agentMode.lastLlmError && <p className="err">Son LLM hatası: {meta.agentMode.lastLlmError}</p>}
-                <p className="faint">İki modda da sayılar aynı deterministik, testli araçlardan gelir.</p>
+                <p className="faint">Her iki modda da sayılar aynı, testli hesaplardan gelir.</p>
               </div>
             )}
           </div>
@@ -127,12 +119,11 @@ export default function App() {
       <main className="main">
         <header className="topbar">
           <div>
-            <h1>{view === 'overview' ? 'Filo bugün nasıl?' : 'Filo Üretim Masası'}</h1>
+            <h1>{current.title}</h1>
             <p className="sub">
-              <span>{new Date(dash.window.from).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-              <span className="pill">{hm(dash.window.from)}–{hm(dash.window.to)} · UTC+{meta.reportingOffset}</span>
-              <span className="pill live">veri as-of {hm(dash.asOf)}</span>
-              {meta.package.asOfOverride && <span className="pill">geçmiş görünüm</span>}
+              {new Date(dash.window.from).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+              {' · '}{hm(dash.window.from)}–{hm(dash.window.to)} arası · veriler {hm(dash.asOf)} itibarıyla
+              {meta.package.asOfOverride && ' (geçmiş görünüm)'}
             </p>
           </div>
           <span className="spacer" />
@@ -144,6 +135,7 @@ export default function App() {
 
         {view === 'overview' && (
           <>
+            <DaySummary d={dash} />
             <Kpis d={dash} />
             <div className="overview">
               <FleetChartCard d={dash} hour={hour} setHour={setHour} />
@@ -155,12 +147,11 @@ export default function App() {
         {view === 'plants' && <PlantsView d={dash} focus={focusPlant} />}
         {view === 'reviews' && <ReviewsView d={dash} drafts={drafts} onOpen={setOpenDraft} onCreate={createDraft} />}
         {view === 'quality' && <QualityView d={dash} />}
-        {view === 'events' && <EventsView d={dash} />}
         {view === 'trace' && <TraceView sessionId={sessionId} refreshKey={traceKey} />}
         {view === 'summary' && <SummaryView />}
       </main>
 
-      {agentOpen ? (
+      {agentOpen && (
         <ChatPanel
           key={chatKey}
           sessionId={sessionId}
@@ -171,8 +162,6 @@ export default function App() {
           pending={pending}
           onPendingConsumed={() => setPending(null)}
         />
-      ) : (
-        <button className="agent-fab" onClick={() => setAgentOpen(true)}><Bot size={18} />Agent</button>
       )}
 
       {pkgOpen && (
@@ -186,4 +175,3 @@ export default function App() {
     </div>
   )
 }
-

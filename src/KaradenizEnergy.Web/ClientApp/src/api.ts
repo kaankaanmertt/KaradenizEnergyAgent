@@ -55,3 +55,6 @@ export const fmt = (v: number | null | undefined, digits = 2) =>
 export const signed = (v: number | null | undefined) => (v == null ? '—' : (v > 0 ? '+' : '') + tr.format(v))
 export const hm = (iso: string) => iso.slice(11, 16)
 export const confidenceLabel: Record<string, string> = { High: 'Yüksek', Medium: 'Orta', Low: 'Düşük', None: 'Değer yok' }
+export const priorityLabel: Record<string, string> = { P1: 'Acil', P2: 'Önemli', P3: 'Düşük' }
+export const sourceName: Record<string, string> = { A: 'Telemetri', B: 'Merkezi rapor', E: 'Sayaç' }
+export const nextHour = (iso: string) => `${String((Number(hm(iso).slice(0, 2)) + 1) % 24).padStart(2, '0')}:00`

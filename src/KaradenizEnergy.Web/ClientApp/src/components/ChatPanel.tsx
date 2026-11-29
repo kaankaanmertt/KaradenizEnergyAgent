@@ -69,11 +69,11 @@ export function ChatPanel({ sessionId, modeLabel, onSession, onDraft, onClose, p
         {turns.length === 0 && (
           <div className="welcome">
             <h3>Ne öğrenmek istersiniz?</h3>
-            <p>Sorularınızı araçlarla cevaplarım. Her sayının kaynağını, kapsamasını ve güvenini gösteririm; emin olmadığımda söylerim.</p>
+            <p>Bir tesis, saat aralığı ya da filonun tamamı hakkında sorun. Her sayının hangi kaynaktan geldiğini ve ne kadar güvenilir olduğunu gösteririm; emin değilsem söylerim.</p>
             <div className="suggest">
               {caseQuestions.map(s => <button key={s} onClick={() => ask(s)}><Sparkles size={15} />{s}</button>)}
             </div>
-            <p className="faint">Ayrıca deneyin:</p>
+            <p className="faint">Diğer örnekler:</p>
             <div className="options">{moreQuestions.map(s => <button key={s} onClick={() => ask(s)}>{s}</button>)}</div>
           </div>
         )}
@@ -96,7 +96,7 @@ export function ChatPanel({ sessionId, modeLabel, onSession, onDraft, onClose, p
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(input) } }} />
           <button type="submit" className="send" disabled={busy || !input.trim()} aria-label="Gönder"><ArrowUp size={18} /></button>
         </form>
-        <p className="hint">Enter gönderir · Shift+Enter yeni satır · takip soruları bağlamı korur</p>
+        <p className="hint">Enter: gönder · Shift+Enter: yeni satır · takip soruları önceki soruyu hatırlar</p>
       </div>
     </aside>
   )
@@ -123,7 +123,7 @@ function AnswerView({ a, onPick, onDraft }: { a: AgentAnswer; onPick: (q: string
       )}
       {a.facts.length > 0 && (
         <details className="facts">
-          <summary><ChevronDown size={14} />{a.facts.length} sayının kaynağı, kapsaması ve güveni</summary>
+          <summary><ChevronDown size={14} />Sayıların kaynağı ve güveni ({a.facts.length})</summary>
           <div className="table-wrap">
             <table className="data">
               <thead><tr><th>Sayı</th><th className="num">Değer</th><th>Kaynak</th><th>Kapsama</th><th>Güven</th></tr></thead>
